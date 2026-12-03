@@ -177,31 +177,11 @@ export default function OverviewPage() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-3">
-        <StatCard
-          label="Today's Orders"
-          value={String(g.today.orders)}
-          sub="All statuses, since midnight" 
-          bg="var(--stat-green-bg)"
-          fg="var(--stat-green)"
-          icon={icon(<><line x1="6" y1="20" x2="6" y2="14" /><line x1="12" y1="20" x2="12" y2="8" /><line x1="18" y1="20" x2="18" y2="11" /><line x1="3" y1="20" x2="21" y2="20" /></>)}
-        />
-        {/* Website/retail orders plus wholesale & channel orders placed today. */}
-        <StatCard
-          label="Today Revenue"
-          value={`৳ ${(Number(g.today.revenue) + Number(g.todayWholesale?.revenue ?? 0)).toLocaleString()}`}
-          sub="Retail + wholesale"
-          bg="var(--stat-purple-bg)"
-          fg="var(--stat-purple)"
-          icon={icon(<><circle cx="12" cy="12" r="10" /><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /><path d="M12 6v2" /><path d="M12 16v2" /></>)}
-        />
-        <StatCard
-          label="Today Wholesale Sales"
-          value={`৳ ${Number(g.todayWholesale?.revenue ?? 0).toLocaleString()}`}
-          sub={`${g.todayWholesale?.orders ?? 0} Orders`}
-          bg="var(--stat-blue-bg)"
-          fg="var(--stat-blue)"
-          icon={icon(<><path d="M3 9h18l-2 11H5Z" /><path d="M8 9V6a4 4 0 0 1 8 0v3" /></>)}
-        />
+        {/* Today, cancelled orders left out (same rule as the Order
+            Manager): totals first, then one tile per sales platform. Every
+            active shop gets its own tile, oldest first, so a new POS store
+            appears on its own. */}
+        {g.todaySplit && <TodayTiles split={g.todaySplit} />}
         <StatCard
           label="Lifetime Sales"
           value={`৳ ${Number(g.totalRevenue).toLocaleString()}`}
@@ -255,5 +235,62 @@ export default function OverviewPage() {
         <TopCustomersTable data={g} />
       </div>
     </div>
+  );
+}
+
+const money = (v: string | number) => `৳ ${Number(v).toLocaleString()}`;
+
+function TodayTiles({ split }: { split: NonNullable<GlobalDashboardOverview["todaySplit"]> }) {
+  const parts = [
+    `Web ${split.online.orders}`,
+    `Wholesale ${split.wholesale.orders}`,
+    ...split.stores.map((s) => `${s.name.replace(/^Amader\s+/i, "")} ${s.orders}`),
+  ].join(" · ");
+  return (
+    <>
+      <StatCard
+        label="Today's Orders"
+        value={String(split.total.orders)}
+        sub={parts}
+        bg="var(--stat-green-bg)"
+        fg="var(--stat-green)"
+        icon={icon(<><line x1="6" y1="20" x2="6" y2="14" /><line x1="12" y1="20" x2="12" y2="8" /><line x1="18" y1="20" x2="18" y2="11" /><line x1="3" y1="20" x2="21" y2="20" /></>)}
+      />
+      <StatCard
+        label="Today's Total Sales"
+        value={money(split.total.revenue)}
+        sub="Web + wholesale + shops, cancelled excluded"
+        bg="var(--stat-purple-bg)"
+        fg="var(--stat-purple)"
+        icon={icon(<><circle cx="12" cy="12" r="10" /><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /><path d="M12 6v2" /><path d="M12 16v2" /></>)}
+      />
+      <StatCard
+        label="Website Sales"
+        value={money(split.online.revenue)}
+        sub={`${split.online.orders} Orders · incl. phone & WhatsApp`}
+        bg="var(--stat-indigo-bg)"
+        fg="var(--stat-indigo)"
+        icon={icon(<><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20" /></>)}
+      />
+      <StatCard
+        label="Wholesale Sales"
+        value={money(split.wholesale.revenue)}
+        sub={`${split.wholesale.orders} Orders`}
+        bg="var(--stat-blue-bg)"
+        fg="var(--stat-blue)"
+        icon={icon(<><path d="M3 9h18l-2 11H5Z" /><path d="M8 9V6a4 4 0 0 1 8 0v3" /></>)}
+      />
+      {split.stores.map((s) => (
+        <StatCard
+          key={s.storeId}
+          label={`${s.name} POS`}
+          value={money(s.revenue)}
+          sub={`${s.orders} Orders`}
+          bg="var(--stat-orange-bg)"
+          fg="var(--stat-orange)"
+          icon={icon(<><path d="M3 9l1.5-5h15L21 9" /><path d="M4 9v11h16V9" /><path d="M9 20v-6h6v6" /></>)}
+        />
+      ))}
+    </>
   );
 }

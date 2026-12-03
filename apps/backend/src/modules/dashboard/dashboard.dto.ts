@@ -46,6 +46,23 @@ export class PeriodStatsDto {
   @ApiProperty() revenue!: string;
 }
 
+export class TodayStoreStatsDto {
+  @ApiProperty() storeId!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty() orders!: number;
+  @ApiProperty() revenue!: string;
+}
+
+/** Today, cancelled excluded, split the way the owner reads the day. */
+export class TodaySplitDto {
+  /** Everything in the Order Manager: website, phone, WhatsApp, Messenger… (not POS). */
+  @ApiProperty({ type: PeriodStatsDto }) online!: PeriodStatsDto;
+  @ApiProperty({ type: PeriodStatsDto }) wholesale!: PeriodStatsDto;
+  /** One per active physical store (POS), oldest store first. */
+  @ApiProperty({ type: [TodayStoreStatsDto] }) stores!: TodayStoreStatsDto[];
+  @ApiProperty({ type: PeriodStatsDto }) total!: PeriodStatsDto;
+}
+
 export class DashboardOverviewDto {
   // 'staff' = a non-super-admin viewer — every field below except
   // recentOrders (scoped to their own assigned orders in that case) is
@@ -61,6 +78,7 @@ export class DashboardOverviewDto {
   @ApiPropertyOptional({ type: PeriodStatsDto }) today?: PeriodStatsDto;
   /** Wholesale & channel orders placed today, cancelled excluded. */
   @ApiPropertyOptional({ type: PeriodStatsDto }) todayWholesale?: PeriodStatsDto;
+  @ApiPropertyOptional({ type: TodaySplitDto }) todaySplit?: TodaySplitDto;
   @ApiPropertyOptional({ type: PeriodStatsDto }) completed?: PeriodStatsDto;
   @ApiPropertyOptional({ type: PeriodStatsDto }) pending?: PeriodStatsDto;
   @ApiPropertyOptional({ type: [OrderStatusCountDto] }) statusBreakdown?: OrderStatusCountDto[];

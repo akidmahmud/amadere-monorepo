@@ -44,6 +44,62 @@ function startOfDhakaToday(): Date {
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Today's tiles: Order Manager orders, wholesale, and each physical store,
+   * cancelled (and trashed) orders left out — the same rule as the Order
+   * Manager, so the tiles add up to what staff see there.
+   */
+  private async todaySplit(startOfToday: Date, wholesaleOrders: number, wholesaleRevenue: number) {
+    const [groups, stores] = await Promise.all([
+      this.prisma.client.order.groupBy({
+        by: ['channel', 'storeId'],
+        where: { createdAt: { gte: startOfToday }, status: NON_CANCELED, ...LIVE_ORDERS },
+        _count: { _all: true },
+        _sum: { totalAmount: true },
+      }),
+      // Active physical shops, oldest first: Shimultoli, then In House, then
+      // any new one appears after them on its own.
+      this.prisma.client.store.findMany({
+        where: { isOnlineStore: false, isActive: true },
+        orderBy: { id: 'asc' },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const money = (n: number) => (Math.round(n * 100) / 100).toString();
+    const online = { orders: 0, revenue: 0 };
+    const byStore = new Map<number, { orders: number; revenue: number }>();
+    for (const g of groups) {
+      const n = g._count._all;
+      const v = Number(g._sum.totalAmount ?? 0);
+      if (g.channel === 'POS') {
+        const e = byStore.get(g.storeId ?? 0) ?? { orders: 0, revenue: 0 };
+        e.orders += n;
+        e.revenue += v;
+        byStore.set(g.storeId ?? 0, e);
+      } else {
+        online.orders += n;
+        online.revenue += v;
+      }
+    }
+    // Active shops only. An inactive store can't sell (POS refuses), so
+    // nothing is lost from the tiles; the total still counts every sale.
+    const storeTiles = stores.map((s) => {
+      const e = byStore.get(s.id) ?? { orders: 0, revenue: 0 };
+      return { storeId: s.id, name: s.name, orders: e.orders, revenue: money(e.revenue) };
+    });
+    const posOrders = [...byStore.values()].reduce((a, e) => a + e.orders, 0);
+    const posRevenue = [...byStore.values()].reduce((a, e) => a + e.revenue, 0);
+    return {
+      online: { orders: online.orders, revenue: money(online.revenue) },
+      wholesale: { orders: wholesaleOrders, revenue: money(wholesaleRevenue) },
+      stores: storeTiles,
+      total: {
+        orders: online.orders + wholesaleOrders + posOrders,
+        revenue: money(online.revenue + wholesaleRevenue + posRevenue),
+      },
+    };
+  }
+
   async overview(adminId: number): Promise<DashboardOverviewDto> {
     const admin = await this.prisma.client.adminUser.findUniqueOrThrow({
       where: { id: adminId },
@@ -283,6 +339,11 @@ export class DashboardService {
         totalOrders > 0
           ? (Number(totalRevenue) / totalOrders).toFixed(2)
           : '0.00',
+      todaySplit: await this.todaySplit(
+        startOfToday,
+        wholesaleTodayAgg._count._all,
+        Number(wholesaleTodayAgg._sum.total ?? 0),
+      ),
       today: {
         orders: todayAgg._count._all,
         revenue: (todayAgg._sum.totalAmount ?? 0).toString(),

@@ -8,6 +8,13 @@ export type DashboardOverview = components["schemas"]["DashboardOverviewDto"] & 
   topCustomersWindowDays?: number;
   /** Wholesale & channel orders placed today, cancelled excluded. */
   todayWholesale?: { orders: number; revenue: string };
+  /** Today, cancelled excluded: Order Manager orders, wholesale, each shop. */
+  todaySplit?: {
+    online: { orders: number; revenue: string };
+    wholesale: { orders: number; revenue: string };
+    stores: { storeId: number; name: string; orders: number; revenue: string }[];
+    total: { orders: number; revenue: string };
+  };
 };
 
 // Every field below is genuinely present together once scope === "global" —
