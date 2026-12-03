@@ -41,7 +41,12 @@ export class McpController {
   private authorized(req: Request): boolean {
     const key = process.env.MCP_API_KEY;
     if (!key) return false;
-    const got = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+    // Claude's "No sign-in" connector can't set Authorization (reserved for its
+    // OAuth), so the key may also come as `x-api-key`.
+    const apiKey = req.headers['x-api-key'];
+    const got =
+      (typeof apiKey === 'string' && apiKey.trim()) ||
+      (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
     // Compared as hashes so the check takes the same time whatever is sent.
     return timingSafeEqual(sha(got), sha(key));
   }

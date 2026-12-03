@@ -31,6 +31,18 @@ describe('McpController', () => {
     expect(r.code).toBe(401);
   });
 
+  it('accepts the key in an x-api-key header (Claude "No sign-in" connectors)', async () => {
+    const { tools } = harness();
+    const c = new McpController(tools as never);
+    const res = { code: 0 };
+    const r = { status: (n: number) => ((res.code = n), r), set: () => r, json: () => r, end: () => r };
+    await c.post(
+      { headers: { 'x-api-key': process.env.MCP_API_KEY }, body: { jsonrpc: '2.0', id: 1, method: 'ping' } } as never,
+      r as never,
+    );
+    expect(res.code).toBe(200);
+  });
+
   it('is off when no key is configured', async () => {
     delete process.env.MCP_API_KEY;
     const { send } = harness();
