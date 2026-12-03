@@ -932,14 +932,16 @@ export class RecoveryService {
     return rows.map((a) => ({ id: a.id, name: `${a.firstName} ${a.lastName}`.trim() }));
   }
 
-  async updateReason(id: number, reason: string): Promise<IncompleteOrderDto> {
+  async updateReason(id: number, reason: string, adminId?: number): Promise<IncompleteOrderDto> {
     await this.prisma.client.incompleteOrder.findUniqueOrThrow({ where: { id } });
+    // Whoever writes the reason takes the cart (last writer wins).
+    const claim = reason.trim() && adminId ? { assignedAdminId: adminId } : {};
     const row = await this.prisma.client.incompleteOrder.update({
       where: { id },
       // Cleared rather than stored blank when emptied, so "no reason given"
       // is one state and not two — and so clearing it puts the cart back into
       // the pending count.
-      data: { cancelReason: reason.trim() || null },
+      data: { cancelReason: reason.trim() || null, ...claim },
     });
     return toIncompleteOrderDto(row);
   }

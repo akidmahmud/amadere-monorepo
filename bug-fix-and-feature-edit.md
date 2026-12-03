@@ -4142,3 +4142,7 @@ Sales tab now has a "Date-wise breakdown" table under the store table: one row p
 - **Overview: today tiles redone per the owner's list; cancelled excluded.** The old "Today Revenue" counted every order placed today incl. cancelled (+ wholesale). The owner's ৳100 gap on 3 Dec was a ৳100 sale in the new In House store that his manual sum (Shimultoli POS only) left out; the ৳280 cancelled order was also in the tile. New `todaySplit` in `GET /admin/dashboard/overview`: online (= everything in the Order Manager: website, phone, WhatsApp, Messenger… not POS), wholesale, one entry per active physical store (oldest first; a store with sales today but switched off still shows), and total — cancelled and trashed orders excluded. Tiles: 1 Today's Orders (sub: per-platform counts), 2 Today's Total Sales, 3 Website Sales, 4 Wholesale Sales, 5+ "<store> POS" per active shop (a new store appears automatically after the existing ones), then Lifetime Sales… as before. Files: dashboard.dto.ts, dashboard.service.ts, useDashboard.ts, (shell)/page.tsx.
 
 - **Overview: inactive POS stores never get a tile** (previously one with sales today still showed). File: dashboard.service.ts.
+
+## 2026-12-03 — Recovery: writing a reason auto-assigns the cart
+- `recovery.service.ts` `updateReason(id, reason, adminId)`: saving a non-empty reason assigns the cart to the admin who wrote it, replacing any previous assignee (last writer wins).
+- `admin-recovery.controller.ts` `PATCH :id/reason` passes `@CurrentAdmin()` id. No admin change needed (the hook already refetches the list).

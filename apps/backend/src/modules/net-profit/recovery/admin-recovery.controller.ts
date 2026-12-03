@@ -185,8 +185,9 @@ export class AdminRecoveryController {
   updateReason(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateCartReasonDto,
+    @CurrentAdmin() admin: { id: number },
   ) {
-    return this.recovery.updateReason(id, dto.reason);
+    return this.recovery.updateReason(id, dto.reason, admin.id);
   }
 
   @Post(':id/send')
