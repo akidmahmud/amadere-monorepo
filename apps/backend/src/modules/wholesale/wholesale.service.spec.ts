@@ -204,9 +204,10 @@ describe('WholesaleService', () => {
       to: '2026-09-18T10:30:00.000Z',
     });
 
+    // placed_at is a DATE: compared on the Dhaka calendar date of each end.
     const expectedRange = {
       gte: new Date('2026-09-18T00:00:00.000Z'),
-      lte: new Date('2026-09-18T10:30:00.000Z'),
+      lte: new Date('2026-09-18T00:00:00.000Z'),
     };
     expect(prisma.client.wholesaleOrder.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -232,7 +233,7 @@ describe('WholesaleService', () => {
         expect.objectContaining({
           placedAt: {
             gte: new Date('2026-09-18T00:00:00.000Z'),
-            lte: new Date('2026-09-18T10:30:00.000Z'),
+            lte: new Date('2026-09-18T00:00:00.000Z'),
           },
         }),
       );
@@ -246,6 +247,18 @@ describe('WholesaleService', () => {
         to: '2026-09-18T00:00:00.000Z',
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("'Today' in Dhaka does not include yesterday's orders (placed_at is a DATE)", async () => {
+    prisma.client.wholesaleOrder.findMany.mockResolvedValue([]);
+    prisma.client.wholesaleOrder.count.mockResolvedValue(0);
+    // Dhaka 3 Dec 00:00 = 2 Dec 18:00 UTC; the UTC date of that is 2 Dec.
+    await service.listOrders({ from: '2026-12-02T18:00:00.000Z', to: '2026-12-03T05:00:00.000Z' });
+    expect(prisma.client.wholesaleOrder.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        placedAt: { gte: new Date('2026-12-03'), lte: new Date('2026-12-03') },
+      }),
+    });
   });
 
   it('prices the order from the wholesale rate on the line, not the retail price', async () => {

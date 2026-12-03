@@ -80,6 +80,10 @@ import {
 const Decimal = Prisma.Decimal;
 const ZERO = new Decimal(0);
 
+/** The Asia/Dhaka (UTC+6, no DST) calendar date of an instant, as a UTC-midnight Date for a DATE column. */
+export const dhakaDate = (d: Date) =>
+  new Date(new Date(d.getTime() + 6 * 3_600_000).toISOString().slice(0, 10));
+
 // Every read of a buyer carries the assignee's name for the CRM table.
 const CUSTOMER_INCLUDE = {
   assignedAdmin: { select: { firstName: true, lastName: true } },
@@ -1439,10 +1443,13 @@ export class WholesaleService {
       );
     }
     if (!from && !to) return {};
+    // placed_at is a DATE (no time). Handing Prisma an instant makes it keep
+    // the UTC date, and Dhaka's midnight is 18:00 UTC the day before — so
+    // "Today" also pulled in yesterday. Compare on Dhaka calendar dates.
     return {
       placedAt: {
-        ...(from ? { gte: from } : {}),
-        ...(to ? { lte: to } : {}),
+        ...(from ? { gte: dhakaDate(from) } : {}),
+        ...(to ? { lte: dhakaDate(to) } : {}),
       },
     };
   }
