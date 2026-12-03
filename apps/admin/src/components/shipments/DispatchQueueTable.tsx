@@ -19,7 +19,9 @@ import { useBulkOrderAction } from "@/hooks/useOrderManager";
 import { OrderDetailModal, type OrderDetailModalRow } from "@/components/OrderDetailModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
-const PAGE_SIZES = [10, 30, 50, 100];
+// 10000 = "All" (the server's cap for this list).
+const ALL = 10000;
+const PAGE_SIZES = [10, 30, 50, 100, ALL];
 
 const ORDER_STATUS_PILL: Record<string, string> = {
   PENDING: "bg-surface-2 text-secondary",
@@ -770,7 +772,7 @@ export function DispatchQueueTable() {
           >
             {PAGE_SIZES.map((s) => (
               <option key={s} value={s}>
-                {s} / page
+                {s === ALL ? "All" : `${s} / page`}
               </option>
             ))}
           </select>

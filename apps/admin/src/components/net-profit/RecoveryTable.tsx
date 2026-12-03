@@ -5,7 +5,9 @@ import { Button, Icon, RiskBadge } from "@amader/admin-ui";
 import { canonicalFacebookSource } from "@amader/shared";
 import {
   STAGE_LABELS,
+  useAssignRecovery,
   useBlockRecoveryIp,
+  useRecoveryStaff,
   type IncompleteOrder,
 } from "@/hooks/useRecovery";
 import { useCan } from "@/hooks/useAdminAuth";
@@ -127,7 +129,7 @@ export function RecoveryTable({
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
 
-  const colCount = 4 + columns.size;
+  const colCount = 5 + columns.size; // + the always-shown Assigned to
   const td =
     "px-3 py-[11px] text-[0.76rem] font-semibold whitespace-nowrap align-middle border-b";
   const tdStyle = {
@@ -173,6 +175,7 @@ export function RecoveryTable({
                 { label: "Source", value: source ? (row.utmCampaign ? `${source} / ${row.utmCampaign}` : source) : "Direct" },
                 { label: "Attempts", value: row.recoveryAttempts ?? 0 },
                 { label: "Reason", value: row.cancelReason ?? "" },
+                { label: "Assigned to", value: <AssignCell row={row} /> },
               ]}
               actions={
                 <>
@@ -240,6 +243,7 @@ export function RecoveryTable({
               {columns.has("cancelReason") && (
                 <TH style={{ minWidth: 200 }}>Cancel Reason</TH>
               )}
+              <TH style={{ minWidth: 150 }}>Assigned to</TH>
               <TH style={{ textAlign: "right" }}>Status / Actions</TH>
             </tr>
           </thead>
@@ -526,6 +530,9 @@ export function RecoveryTable({
                         />
                       </td>
                     )}
+                    <td className={td} style={tdStyle}>
+                      <AssignCell row={row} />
+                    </td>
                     <td
                       className={td}
                       style={{ ...tdStyle, textAlign: "right" }}
@@ -715,9 +722,10 @@ export function RecoveryTable({
             className="h-[30px] rounded-[8px] border bg-white px-2 text-[0.72rem] font-semibold outline-none"
             style={{ borderColor: LINE, color: MUTED }}
           >
-            {[20, 50, 100].map((s) => (
+            {/* 10000 = "All" (the server's cap for this list). */}
+            {[20, 50, 100, 10000].map((s) => (
               <option key={s} value={s}>
-                {s} / page
+                {s === 10000 ? "All" : `${s} / page`}
               </option>
             ))}
           </select>
@@ -731,5 +739,34 @@ export function RecoveryTable({
       <FraudDetailModal phone={riskPhone} onClose={() => setRiskPhone(null)} />
     )}
     </>
+  );
+}
+
+/** Who is chasing this cart. Saves on change; anyone with Recovery access may set it. */
+function AssignCell({ row }: { row: IncompleteOrder }) {
+  const { data: staff } = useRecoveryStaff();
+  const assign = useAssignRecovery();
+  return (
+    <select
+      value={row.assignedAdminId ?? ""}
+      disabled={assign.isPending}
+      onChange={(e) =>
+        assign.mutate({ id: row.id, assignedAdminId: e.target.value ? Number(e.target.value) : null })
+      }
+      aria-label="Assigned to"
+      className="h-8 max-w-[160px] rounded-[8px] border bg-white px-2 text-[0.72rem] font-semibold outline-none"
+      style={{ borderColor: "#e5ebe6", color: row.assignedAdminId ? "#1e2b22" : "#64766b" }}
+    >
+      <option value="">— Unassigned</option>
+      {/* Keeps a departed staff member's name visible on carts already theirs. */}
+      {row.assignedAdminId && !staff?.some((s) => s.id === row.assignedAdminId) && (
+        <option value={row.assignedAdminId}>{row.assignedAdminName ?? `Staff #${row.assignedAdminId}`}</option>
+      )}
+      {staff?.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
   );
 }

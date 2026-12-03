@@ -26,10 +26,10 @@ import { PermissionGuard } from '../../../common/auth/permission.guard';
 import { RequirePermission } from '../../../common/auth/permission.decorator';
 import { CurrentAdmin } from '../../../common/auth/current-admin.decorator';
 import { AuditLogInterceptor } from '../../../common/audit-log/audit-log.interceptor';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { WidePaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { CheckoutAddressDto } from '../../orders/dto/checkout-address.dto';
 import { CancelIncompleteOrderDto } from './dto/cancel-incomplete-order.dto';
-import { UpdateCartReasonDto } from './dto/update-cart-reason.dto';
+import { AssignCartDto, UpdateCartReasonDto } from './dto/update-cart-reason.dto';
 import { RecoveryEmailOverrideDto } from './dto/recovery-email-override.dto';
 import { RecoveryService, RecoveryListFilters } from './recovery.service';
 // `import type` is required: it appears in a decorated signature, and with
@@ -50,7 +50,7 @@ export class AdminRecoveryController {
   @Get()
   @RequirePermission('net_profit_recovery.manage')
   list(
-    @Query() { page, pageSize }: PaginationQueryDto,
+    @Query() { page, pageSize }: WidePaginationQueryDto,
     @Query('recovered', new ParseBoolPipe({ optional: true })) recovered?: boolean,
     @Query('q') q?: string,
     @Query('stage') stage?: string,
@@ -61,6 +61,8 @@ export class AdminRecoveryController {
     // carts nobody has written a reason on yet. The funnel table never sends
     // it, so a cart with a reason still shows in the list.
     @Query('hasReason', new ParseBoolPipe({ optional: true })) hasReason?: boolean,
+    /** Staff id, or "none" for unassigned carts. */
+    @Query('assignedAdminId') assignedAdminId?: string,
   ) {
     // Defaults to the carts still worth chasing. A recovered or cancelled
     // cart is a closed one — listing them here by default put customers who
@@ -73,6 +75,7 @@ export class AdminRecoveryController {
       stage,
       from,
       to,
+      assignedAdminId,
     };
     return this.recovery.list(page ?? 1, pageSize ?? 20, filters);
   }
@@ -96,6 +99,7 @@ export class AdminRecoveryController {
     /** Comma-separated row ids — what the screen has ticked. Present means
      *  "export these", absent means "export everything the filters match". */
     @Query('ids') ids?: string,
+    @Query('assignedAdminId') assignedAdminId?: string,
   ): Promise<void> {
     // 'all' here, unlike the list: an export is a data dump, and defaulting
     // it to open carts would mean the cancelReason column came out empty in
@@ -107,6 +111,7 @@ export class AdminRecoveryController {
       stage,
       from,
       to,
+      assignedAdminId,
       ids: ids ? ids.split(',').map(Number).filter(Number.isInteger) : undefined,
     });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -135,11 +140,24 @@ export class AdminRecoveryController {
     return { count };
   }
 
+  // Who a cart can be assigned to. Declared before `:id` routes.
+  @Get('assignable-staff')
+  @RequirePermission('net_profit_recovery.manage')
+  assignableStaff() {
+    return this.recovery.assignableStaff();
+  }
+
+  @Patch(':id/assign')
+  @RequirePermission('net_profit_recovery.manage')
+  assign(@Param('id', ParseIntPipe) id: number, @Body() dto: AssignCartDto) {
+    return this.recovery.assign(id, dto.assignedAdminId);
+  }
+
   // Declared before `:id` routes so "trash" is never parsed as an id.
   @Get('trash')
   @RequirePermission('net_profit_recovery.manage')
   listDeleted(
-    @Query() { page, pageSize }: PaginationQueryDto,
+    @Query() { page, pageSize }: WidePaginationQueryDto,
     @Query('q') q?: string,
   ) {
     return this.recovery.listDeleted(page ?? 1, pageSize ?? 20, q);

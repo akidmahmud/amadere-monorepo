@@ -379,6 +379,7 @@ function FunnelSection({
     // "" means "use the API default", which is open carts only.
     outcome: (uiFilters.outcome || undefined) as RecoveryFilters["outcome"],
     stage: uiFilters.stage || undefined,
+    assignedAdminId: uiFilters.assignedAdminId || undefined,
     page,
     pageSize,
   };

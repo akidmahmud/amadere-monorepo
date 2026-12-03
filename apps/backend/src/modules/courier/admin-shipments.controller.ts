@@ -18,7 +18,7 @@ import { PermissionGuard } from '../../common/auth/permission.guard';
 import { RequirePermission } from '../../common/auth/permission.decorator';
 import { CurrentAdmin } from '../../common/auth/current-admin.decorator';
 import { AuditLogInterceptor } from '../../common/audit-log/audit-log.interceptor';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { PaginationQueryDto, WidePaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto';
 import { ShipmentsService } from './shipments.service';
 import { SettlementSyncService, SettlementSyncResult } from './settlement-sync.service';
@@ -71,7 +71,7 @@ export class AdminShipmentsController {
   @ApiQuery({ name: 'search', required: false })
   @ApiPaginatedResponse(ShipmentQueueRowDto)
   queue(
-    @Query() { page, pageSize }: PaginationQueryDto,
+    @Query() { page, pageSize }: WidePaginationQueryDto,
     @Query('search') search?: string,
   ): Promise<PaginatedResult<ShipmentQueueRowDto>> {
     return this.shipments.adminQueue(page ?? 1, pageSize ?? 20, search);

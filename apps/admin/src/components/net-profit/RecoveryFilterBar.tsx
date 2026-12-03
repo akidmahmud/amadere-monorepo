@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ABANDONMENT_STAGES } from "@/hooks/useRecovery";
+import { ABANDONMENT_STAGES, useRecoveryStaff } from "@/hooks/useRecovery";
 
 const LINE = "#e5ebe6";
 const MUTED = "#64766b";
@@ -35,6 +35,8 @@ export interface RecoveryFilterState {
   /** "" (= open, the default) | "recovered" | "cancelled" | "all" */
   outcome?: string;
   stage?: string;
+  /** Staff id as a string, or "none" for unassigned. */
+  assignedAdminId?: string;
   dateRange?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -49,6 +51,7 @@ export function RecoveryFilterBar({
   onChange: (next: RecoveryFilterState) => void;
   onReset: () => void;
 }) {
+  const { data: staff } = useRecoveryStaff();
   function set<K extends keyof RecoveryFilterState>(key: K, value: RecoveryFilterState[K]) {
     onChange({ ...filters, [key]: value });
   }
@@ -85,6 +88,22 @@ export function RecoveryFilterBar({
         {ABANDONMENT_STAGES.map((s) => (
           <option key={s.value} value={s.value}>
             {s.label}
+          </option>
+        ))}
+      </select>
+
+      <select
+        value={filters.assignedAdminId ?? ""}
+        onChange={(e) => set("assignedAdminId", e.target.value || undefined)}
+        className={selectClass}
+        style={selectStyle}
+        aria-label="Assigned to"
+      >
+        <option value="">All Staff</option>
+        <option value="none">Unassigned</option>
+        {staff?.map((s) => (
+          <option key={s.id} value={String(s.id)}>
+            {s.name}
           </option>
         ))}
       </select>

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, MaxLength } from 'class-validator';
+import { IsInt, IsString, MaxLength, ValidateIf } from 'class-validator';
 
 /**
  * The note on a deleted cart, edited in place from the trash tab's cell.
@@ -14,4 +14,12 @@ export class UpdateCartReasonDto {
   @IsString()
   @MaxLength(500)
   reason!: string;
+}
+
+/** Assign a cart to a staff member; null unassigns. */
+export class AssignCartDto {
+  @ApiProperty({ nullable: true, description: 'Staff id, or null to unassign' })
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  assignedAdminId!: number | null;
 }

@@ -3011,6 +3011,9 @@ model IncompleteOrder {
   /// deleting does not demand one up front the way cancelling used to.
   deletedAt        DateTime? @map("deleted_at")
   recoveryAttempts Int       @default(0) @map("recovery_attempts")
+  /// Staff member chasing this cart. Plain id (no relation), like the
+  /// Order Manager's assignee: names are looked up when listing.
+  assignedAdminId  Int?      @map("assigned_admin_id")
   /// Visitor IP at the last checkout/OTP capture, for the Block IP button.
   ipAddress        String?   @map("ip_address")
   lastSeenAt       DateTime  @default(now()) @map("last_seen_at")
@@ -3033,6 +3036,7 @@ model IncompleteOrder {
   campaignQueue CartCampaignQueue[]
 
   @@index([utmSource])
+  @@index([assignedAdminId])
   @@index([recovered, lastSeenAt])
   // The admin list filters on stage and sorts by lastSeenAt.
   @@index([stage, lastSeenAt])

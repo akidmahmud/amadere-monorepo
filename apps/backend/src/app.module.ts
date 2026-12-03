@@ -68,6 +68,7 @@ import { ShippingRulesModule } from './modules/shipping-rules/shipping-rules.mod
 import { CustomerCampaignsModule } from './modules/net-profit/customer-campaigns/customer-campaigns.module';
 import { PromoVideosModule } from './modules/promo-videos/promo-videos.module';
 import { NetProfitModule } from './modules/net-profit/net-profit.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { WholesaleModule } from './modules/wholesale/wholesale.module';
 import { StoresModule } from './modules/stores/stores.module';
 import { StockModule } from './modules/stock/stock.module';
@@ -97,6 +98,8 @@ import { PushModule } from './modules/push/push.module';
         CREDENTIALS_ENCRYPTION_KEY: Joi.string().min(16).required(),
         SUPER_ADMIN_EMAIL: Joi.string().email().required(),
         SUPER_ADMIN_PASSWORD: Joi.string().min(8).required(),
+        // Read-only MCP server key (Authorization: Bearer). Unset = MCP off.
+        MCP_API_KEY: Joi.string().min(32).optional(),
         // Optional: R2 credentials arrive later (AGENTS.md §6), app must boot
         // without them — only an actual media upload attempt needs these.
         R2_ACCOUNT_ID: Joi.string().optional(),
@@ -201,6 +204,7 @@ import { PushModule } from './modules/push/push.module';
     StockModule,
     PosModule,
     ProductCostHistoryModule,
+    McpModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ClientThrottlerGuard }],
 })

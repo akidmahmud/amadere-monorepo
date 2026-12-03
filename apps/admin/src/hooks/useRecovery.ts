@@ -51,6 +51,9 @@ export interface IncompleteOrder {
   canceledAt: string | null;
   cancelReason: string | null;
   recoveryAttempts: number;
+  /** Staff member chasing this cart. */
+  assignedAdminId: number | null;
+  assignedAdminName?: string | null;
   /** Where the cart came from — which ad brought this shopper in. */
   utmSource: string | null;
   utmCampaign: string | null;
@@ -101,6 +104,8 @@ export interface RecoveryFilters {
   q?: string;
   from?: string;
   to?: string;
+  /** Staff id as a string, or "none" for unassigned carts. */
+  assignedAdminId?: string;
   page?: number;
   pageSize?: number;
   /** Comma-separated ids, export only. */
@@ -249,6 +254,27 @@ export function useUpdateCartReason() {
       qc.invalidateQueries({ queryKey: ["abandonment-alert"] });
       qc.invalidateQueries({ queryKey: ["abandonment-notifications"] });
     },
+  });
+}
+
+/** Active staff a cart can be assigned to. */
+export function useRecoveryStaff() {
+  return useQuery({
+    queryKey: ["recovery-assignable-staff"],
+    queryFn: () => proxyFetch<{ id: number; name: string }[]>("/admin/net-profit/recovery/assignable-staff"),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useAssignRecovery() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, assignedAdminId }: { id: number; assignedAdminId: number | null }) =>
+      proxyFetch(`/admin/net-profit/recovery/${id}/assign`, {
+        method: "PATCH",
+        body: JSON.stringify({ assignedAdminId }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: LIST_KEY }),
   });
 }
 

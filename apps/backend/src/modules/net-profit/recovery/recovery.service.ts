@@ -119,6 +119,8 @@ export interface RecoveryListFilters {
   q?: string;
   from?: string;
   to?: string;
+  /** A staff id as a string, or "none" for carts nobody is assigned to. */
+  assignedAdminId?: string;
   /**
    * Restrict to these rows exactly. Used by the export, so "Export" on a
    * screen where rows are ticked means the ticked rows and not the whole
@@ -270,6 +272,15 @@ export class RecoveryService {
         })
       ).map((r) => r.value),
     );
+    const staffIds = [...new Set(rows.flatMap((r) => r.assignedAdminId ?? []))];
+    const staff = new Map(
+      (
+        await this.prisma.client.adminUser.findMany({
+          where: { id: { in: staffIds } },
+          select: { id: true, firstName: true, lastName: true },
+        })
+      ).map((a) => [a.id, `${a.firstName} ${a.lastName}`.trim()]),
+    );
     return rows.map((row) => {
       // latestByPhones keys on the normalized (+880…) form, and the DTO it
       // returns carries the local 01… form, so the lookup goes through the
@@ -278,6 +289,7 @@ export class RecoveryService {
       return {
         ...toIncompleteOrderDto(row, key ? byPhone.get(key) : undefined),
         ipBlocked: !!row.ipAddress && blocked.has(row.ipAddress),
+        assignedAdminName: row.assignedAdminId ? (staff.get(row.assignedAdminId) ?? null) : null,
       };
     });
   }
@@ -748,6 +760,12 @@ export class RecoveryService {
   // relation filter, folded into the same OR as the phone/email match.
   private async buildWhere(filters: RecoveryListFilters): Promise<Prisma.IncompleteOrderWhereInput> {
     const where: Prisma.IncompleteOrderWhereInput = {
+      ...(filters.assignedAdminId
+        ? {
+            assignedAdminId:
+              filters.assignedAdminId === 'none' ? null : Number(filters.assignedAdminId) || -1,
+          }
+        : {}),
       // Deleted carts are gone from every working view and every funnel
       // figure the moment they are deleted — the trash tab is the only place
       // they appear, and it queries for them explicitly rather than through
@@ -887,6 +905,33 @@ export class RecoveryService {
    * reason changes is the WORKLOAD count: see `hasReason` in buildWhere, which
    * is how the sidebar badge stops counting a cart someone has dealt with.
    */
+  /** Who is chasing this cart (null = nobody). */
+  async assign(id: number, assignedAdminId: number | null): Promise<{ id: number; assignedAdminId: number | null }> {
+    if (assignedAdminId !== null) {
+      const staff = await this.prisma.client.adminUser.findFirst({
+        where: { id: assignedAdminId, deletedAt: null, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!staff) throw new BadRequestException('That staff member does not exist or is inactive');
+    }
+    const row = await this.prisma.client.incompleteOrder.update({
+      where: { id },
+      data: { assignedAdminId },
+      select: { id: true, assignedAdminId: true },
+    });
+    return row;
+  }
+
+  /** Active staff a cart can be assigned to. */
+  async assignableStaff(): Promise<{ id: number; name: string }[]> {
+    const rows = await this.prisma.client.adminUser.findMany({
+      where: { deletedAt: null, status: 'ACTIVE' },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+      select: { id: true, firstName: true, lastName: true },
+    });
+    return rows.map((a) => ({ id: a.id, name: `${a.firstName} ${a.lastName}`.trim() }));
+  }
+
   async updateReason(id: number, reason: string): Promise<IncompleteOrderDto> {
     await this.prisma.client.incompleteOrder.findUniqueOrThrow({ where: { id } });
     const row = await this.prisma.client.incompleteOrder.update({
