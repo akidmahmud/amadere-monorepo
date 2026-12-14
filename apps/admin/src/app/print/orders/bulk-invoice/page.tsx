@@ -1,14 +1,19 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
 import { proxyFetch } from "@/lib/api/proxy-client";
 import { ADMIN_ORDERS_KEY, type AdminOrder } from "@/hooks/useOrders";
 import { InvoiceDocument } from "@/components/orders/InvoiceDocument";
+import {
+  InvoiceSheet,
+  useAutoPrint,
+  useInvoiceBrandingReady,
+} from "@/components/orders/InvoiceSheet";
 
-// Prints every selected order's invoice on one page-per-order stack — the
-// browser's own print dialog then produces one combined PDF via "Save as
+// Prints every selected order's invoice on its own A4 landscape sheet,
+// in the order selected — the browser's own print dialog then produces one combined PDF via "Save as
 // PDF" (same no-PDF-library constraint as the single-order invoice page;
 // this is the bulk equivalent of that same approach).
 function BulkInvoicePrintPageInner() {
@@ -28,13 +33,12 @@ function BulkInvoicePrintPageInner() {
   const orders = results.map((r) => r.data).filter((o): o is AdminOrder => !!o);
   const allSettled = results.every((r) => r.isSuccess || r.isError);
 
-  useEffect(() => {
-    if (allSettled && orders.length > 0) setTimeout(() => window.print(), 300);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allSettled, orders.length]);
+  const brandingReady = useInvoiceBrandingReady();
+  const ready = allSettled && brandingReady;
+  useAutoPrint(ready && orders.length > 0);
 
   if (ids.length === 0) return <p className="p-8 text-sm text-muted">No orders selected.</p>;
-  if (!allSettled) {
+  if (!ready) {
     const loaded = results.filter((r) => r.isSuccess).length;
     return <p className="p-8 text-sm text-muted">Loading invoices ({loaded}/{ids.length})…</p>;
   }
@@ -42,10 +46,10 @@ function BulkInvoicePrintPageInner() {
 
   return (
     <div>
-      {orders.map((order, idx) => (
-        <div key={order.id} style={idx < orders.length - 1 ? { breakAfter: "page" } : undefined}>
+      {orders.map((order) => (
+        <InvoiceSheet key={order.id} lineCount={order.items.length}>
           <InvoiceDocument order={order} />
-        </div>
+        </InvoiceSheet>
       ))}
     </div>
   );

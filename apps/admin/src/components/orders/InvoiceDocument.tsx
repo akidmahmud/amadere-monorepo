@@ -11,12 +11,12 @@ import {
   renderInvoiceTemplate,
 } from "@/lib/invoice-template";
 
-// Brand green, matching the storefront's own palette (packages/ui/src/tokens.css
-// --color-green/-dark) — the invoice is a customer-facing document reflecting
-// the store's brand, not the admin dashboard's own (blue) accent color.
-const GREEN = "#1F703C";
-const GREEN_DARK = "#175A2F";
-const GREEN_TINT = "#EAF3EC";
+// Brand greens from the confirmed invoice design. A customer-facing document
+// reflects the store's brand, not the admin dashboard's own accent color.
+const GREEN = "#0E5A2C";
+const GREEN_TINT = "#EAF5EE";
+const RED = "#C62828";
+const INK = "#111";
 
 const COURIER_DISPLAY_NAME: Record<string, string> = {
   STEADFAST: "SteadFast Courier",
@@ -25,7 +25,7 @@ const COURIER_DISPLAY_NAME: Record<string, string> = {
 };
 
 const PAYMENT_PROVIDER_DISPLAY_NAME: Record<string, string> = {
-  COD: "Cash on Delivery (COD)",
+  COD: "COD",
   BKASH: "bKash",
   NAGAD: "Nagad",
   ROCKET: "Rocket",
@@ -87,168 +87,67 @@ function formatInvoiceDate(
 
 const LANGUAGE_FONT_STACK: Record<string, string> = {
   arabic: "'Noto Naskh Arabic', Arial, sans-serif",
-  bengali: "'Noto Sans Bengali', Arial, sans-serif",
+  bengali: "Lato, 'Hind Siliguri', 'Noto Sans Bengali', Arial, sans-serif",
   chinese: "'Noto Sans SC', Arial, sans-serif",
-  default: "Inter, Arial, sans-serif",
+  default: "Lato, 'Hind Siliguri', 'Noto Sans Bengali', Arial, sans-serif",
 };
 
-const boxIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke={GREEN}
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M21 8 12 3 3 8l9 5 9-5Z" />
-    <path d="M3 8v8l9 5 9-5V8M12 13v8" />
-  </svg>
-);
-const cashIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke={GREEN}
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <rect x="2" y="6" width="20" height="12" rx="2" />
-    <circle cx="12" cy="12" r="3" />
-    <path d="M6 6v.01M18 18v-.01" />
-  </svg>
-);
-const cardIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke={GREEN}
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <rect x="2" y="5" width="20" height="14" rx="2" />
-    <path d="M2 10h20" />
-  </svg>
-);
-const shieldCheckIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke="#fff"
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M12 3 4.5 6v6c0 4.5 3 7.5 7.5 9 4.5-1.5 7.5-4.5 7.5-9V6L12 3Z" />
-    <path d="m9 12 2 2 4-4" />
-  </svg>
-);
-function checkCircleIcon(color: string) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={16}
-      height={16}
-      fill="none"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8.5 12.5 2.5 2.5 4.5-5" />
-    </svg>
-  );
-}
 const warningIcon = (
   <svg
     viewBox="0 0 24 24"
-    width={16}
-    height={16}
+    width={13}
+    height={13}
     fill="none"
-    stroke="#a9740a"
+    stroke="currentColor"
     strokeWidth={2}
     strokeLinecap="round"
     strokeLinejoin="round"
+    className="flex-none"
   >
     <path d="M12 3 2 20h20L12 3Z" />
     <path d="M12 10v4M12 17v.01" />
   </svg>
 );
-const headsetIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke={GREEN}
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M4 13v-1a8 8 0 0 1 16 0v1" />
-    <rect x="2" y="13" width="5" height="7" rx="1.5" />
-    <rect x="17" y="13" width="5" height="7" rx="1.5" />
-    <path d="M20 20v1a2 2 0 0 1-2 2h-3" />
-  </svg>
-);
-const globeIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke={GREEN}
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <circle cx="12" cy="12" r="9" />
-    <path d="M3 12h18M12 3c2.3 2.3 3.6 5.4 3.6 9s-1.3 6.7-3.6 9c-2.3-2.3-3.6-5.4-3.6-9s1.3-6.7 3.6-9Z" />
-  </svg>
-);
-const facebookIcon = (
-  <svg viewBox="0 0 24 24" width={16} height={16} fill={GREEN}>
-    <path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7Z" />
-  </svg>
-);
-const leafIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke={GREEN}
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M4 20c8 0 13-5 13-13V5h-2C7 5 4 10 4 18Z" />
-    <path d="M4 20c3-6 6-9 13-13" />
-  </svg>
-);
+
+/** 3640.00 -> "3,640"; paisa are shown only when there are any. */
+function amount(value: string | number): string {
+  const n = Number(value);
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function Row({
+  label,
+  children,
+  color = INK,
+}: {
+  label: string;
+  children: React.ReactNode;
+  color?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span>{label}</span>
+      <span className="font-bold whitespace-nowrap" style={{ color }}>
+        {children}
+      </span>
+    </div>
+  );
+}
 
 // Shared by the single-order print page (print/orders/[id]/invoice) and the
 // bulk print page (print/orders/bulk-invoice) — same invoice layout either
-// way, just one-per-page vs. stacked-with-page-breaks. Company info, date
+// way. Page width, the second copy and page breaks belong to InvoiceSheet;
+// this only fills the width it is given, always at the same font sizes.
+// Company info, date
 // format, invoice prefix, and the confirmed-order gate all come from
 // Settings > Invoice Settings (useInvoiceSettings) so every invoice,
 // wherever it's printed from, reflects the same site-wide configuration.
 // Renders the site-wide custom template from Settings > Invoice Template
 // when one is configured and enabled; otherwise falls back to this
-// built-in layout (pixel-matched to the confirmed Amader/SteadFast invoice
-// reference design — green brand accents, Payment Information box with
-// paid/due breakdown, thank-you banner, footer contact bar).
+// built-in layout (the confirmed two-up A4 landscape Amader design).
 export function InvoiceDocument({ order }: { order: AdminOrder }) {
   const { data: settings } = useInvoiceSettings();
   const { data: templateSettings } = useInvoiceTemplateSettings();
@@ -331,444 +230,373 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
   }, 0);
   const dueAmount = Math.max(0, Number(order.totalAmount) - paidAmount);
 
+  const footer = [
+    { label: "NEED HELP?", value: settings?.companyPhone },
+    { label: "WEBSITE", value: settings?.companyWebsite },
+    { label: "LIKE OUR PAGE", value: settings?.companyFacebook },
+    {
+      label: settings?.trustBadgeTitle,
+      value: settings?.trustBadgeSubtitle,
+    },
+  ].filter((t) => t.label && t.value);
+  const money = (v: string | number) => `${order.currency} ${amount(v)}`;
+  const parcelRows = shipment
+    ? [
+        { label: "Consignment ID", value: shipment.consignmentId },
+        { label: "Tracking Code", value: shipment.trackingCode },
+      ].filter((r) => r.value)
+    : [];
+  if (shipment && parcelRows.length === 0)
+    parcelRows.push({ label: "Parcel ID", value: order.orderNumber });
+  const statusLabel = paymentStatus
+    ? (PAYMENT_STATUS_DISPLAY_NAME[paymentStatus] ?? paymentStatus)
+    : null;
+
   return (
     <div
       dir={languageSupport === "arabic" ? "rtl" : "ltr"}
-      style={{ fontFamily: bodyFontStack, background: "#f5f6fa" }}
-      className="p-10 text-sm text-[#666] print:p-0"
+      style={{ fontFamily: bodyFontStack }}
+      className="text-[11px] leading-[1.45] text-[#555]"
     >
-      {/* Browsers drop background-color/background-image/box-shadow when
-          printing by default (an ink-saving default, not a bug) — without
-          this, every colored badge/pill/bar here (and the white text that
-          depends on them for contrast) disappears on Print/Save-as-PDF
-          regardless of the print dialog's own "Background graphics" toggle. */}
-      <style>{`@media print { * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; } }`}</style>
       {settings?.customFontEnabled && settings.customFontFamily && (
         <style>{`@import url('https://fonts.googleapis.com/css2?family=${encodeURIComponent(settings.customFontFamily)}&display=swap');`}</style>
       )}
-      <div className="mx-auto max-w-[900px] rounded-[10px] bg-white p-[50px]">
-        <div className="mb-5 flex items-center justify-between">
-          {settings?.companyLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={settings.companyLogoUrl}
-              alt={companyName}
-              className="h-[50px] object-contain"
-            />
-          ) : (
-            <div
-              className="rounded-md px-4 py-2 text-xl font-bold text-white"
-              style={{ backgroundColor: GREEN }}
-            >
-              {companyName}
-            </div>
-          )}
-          <div className="text-[30px] font-bold uppercase text-[#111]">
-            Invoice
-          </div>
-        </div>
 
-        <div className="mb-5 flex items-center">
-          <div
-            className="mr-5 h-[3px] flex-1 rounded-full"
-            style={{ backgroundColor: GREEN }}
+      <div
+        className="flex items-center justify-between gap-4 border-b-2 pb-2"
+        style={{ borderColor: GREEN }}
+      >
+        {settings?.companyLogoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={settings.companyLogoUrl}
+            alt={companyName}
+            className="h-[42px] object-contain"
           />
-          <div className="flex gap-5 whitespace-nowrap text-[#111]">
-            <p className="m-0">
-              Invoice No:{" "}
-              <strong style={{ color: GREEN }}>
-                {settings?.invoicePrefix}
-                {order.orderNumber}
-              </strong>
-            </p>
-            <p className="m-0">
-              Date:{" "}
-              <strong style={{ color: GREEN }}>
-                {formatInvoiceDate(order.createdAt, dateFormat)}
-              </strong>
-            </p>
+        ) : (
+          <div className="text-[22px] font-bold" style={{ color: GREEN }}>
+            {companyName}
+          </div>
+        )}
+        <div className="text-end">
+          <div className="text-[26px] leading-none font-bold text-[#111]">
+            INVOICE
+          </div>
+          <div className="mt-1.5 whitespace-nowrap">
+            {settings?.invoicePrefix}
+            {order.orderNumber} &nbsp;|&nbsp;{" "}
+            {formatInvoiceDate(order.createdAt, dateFormat)}
           </div>
         </div>
+      </div>
 
-        <div className="mb-5 grid grid-cols-2 gap-5">
-          <div>
-            <p className="mb-1 font-bold" style={{ color: GREEN }}>
-              Invoice To:
-            </p>
-            <p className="m-0">{billing?.recipientName}</p>
-            <p className="m-0">{billing?.addressLine}</p>
+      <div className="invoice-keep mt-2.5 flex justify-between gap-6">
+        <div className="min-w-0 flex-1">
+          <p className="m-0 font-bold" style={{ color: GREEN }}>
+            INVOICE TO
+          </p>
+          <p className="m-0 text-[13px] font-bold text-[#111]">
+            {billing?.recipientName}
+          </p>
+          <p className="m-0 break-words">{billing?.addressLine}</p>
+          <p className="m-0">
+            {[
+              billing?.area,
+              billing?.district,
+              billing?.division,
+              billing?.postCode,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+          {billing?.phone && (
             <p className="m-0">
-              {[
-                billing?.area,
-                billing?.district,
-                billing?.division,
-                billing?.postCode,
-              ]
-                .filter(Boolean)
-                .join(", ")}
+              Phone:{" "}
+              <span className="font-bold text-[#111]">{billing.phone}</span>
             </p>
-            <p className="m-0">{billing?.phone}</p>
-          </div>
-          <div className="text-right">
-            <p className="mb-1 font-bold" style={{ color: GREEN }}>
-              Pay To:
-            </p>
-            <p className="m-0">{companyName}</p>
-            {companyAddress && <p className="m-0">{companyAddress}</p>}
-            {settings?.companyEmail && (
-              <p className="m-0">{settings.companyEmail}</p>
-            )}
-            {settings?.companyPhone && (
-              <p className="m-0">{settings.companyPhone}</p>
-            )}
-            {settings?.companyTaxId && (
-              <p className="m-0">Tax ID: {settings.companyTaxId}</p>
-            )}
-          </div>
+          )}
         </div>
+        <div className="min-w-0 flex-1 text-end">
+          <p className="m-0 font-bold" style={{ color: GREEN }}>
+            PAY TO
+          </p>
+          <p className="m-0 text-[13px] font-bold text-[#111]">{companyName}</p>
+          {companyAddress && <p className="m-0">{companyAddress}</p>}
+          {settings?.companyEmail && (
+            <p className="m-0 break-words">{settings.companyEmail}</p>
+          )}
+          {settings?.companyPhone && (
+            <p className="m-0 font-bold text-[#111]">{settings.companyPhone}</p>
+          )}
+          {settings?.companyTaxId && (
+            <p className="m-0">Tax ID: {settings.companyTaxId}</p>
+          )}
+        </div>
+      </div>
 
-        {shipment && courierName && (
-          <div
-            className="mb-5 rounded-md border px-5 py-4"
-            style={{ borderColor: GREEN_TINT, backgroundColor: GREEN_TINT }}
+      {shipment && courierName && (
+        <div
+          className="invoice-keep mt-2.5 rounded-[4px] border border-l-[6px] px-3 py-1.5"
+          style={{
+            borderColor: "#CFE3D6",
+            borderLeftColor: GREEN,
+            backgroundColor: GREEN_TINT,
+          }}
+        >
+          <p
+            className="m-0 border-b border-[#CFE3D6] pb-1 font-bold uppercase"
+            style={{ color: GREEN }}
           >
-            <h3 className="m-0 mb-2.5 font-bold" style={{ color: GREEN }}>
-              For {courierName}
-            </h3>
-            <hr
-              className="m-0"
-              style={{ borderColor: "rgba(31,112,60,0.25)" }}
-            />
-            <div className="mt-2.5 flex items-center justify-between gap-5">
-              <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white">
-                  {boxIcon}
-                </span>
-                <h5 className="m-0 font-bold text-[#111]">
-                  Parcel ID:{" "}
-                  <span style={{ color: GREEN }}>
-                    #
-                    {shipment.trackingCode ??
-                      shipment.consignmentId ??
-                      order.orderNumber}
-                  </span>
-                </h5>
-              </div>
-              {shipment.trackingCode && (
-                <div className="shrink-0 rounded-md bg-white p-1.5">
-                  <QRCodeSVG value={shipment.trackingCode} size={64} />
-                </div>
-              )}
+            For {courierName}
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 text-[12.5px] font-bold text-[#111]">
+              {parcelRows.map((r) => (
+                <p key={r.label} className="m-0">
+                  <span style={{ color: GREEN }}>{r.label}:</span>{" "}
+                  {/* Wraps as one piece: a code split mid-word is misread. */}
+                  <span className="inline-block">{r.value}</span>
+                </p>
+              ))}
+            </div>
+            {shipment.trackingCode && (
+              <QRCodeSVG
+                value={shipment.trackingCode}
+                size={60}
+                bgColor="transparent"
+                className="flex-none"
+              />
+            )}
+            <div className="flex-1 text-end">
               {isCod &&
                 shipment.codAmount &&
                 Number(shipment.codAmount) > 0 && (
-                  <div className="flex items-center gap-2">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white">
-                      {cashIcon}
-                    </span>
-                    <h5 className="m-0 font-bold text-[#111]">
-                      COD Amount:{" "}
-                      <span style={{ color: GREEN }}>
-                        {order.currency} {shipment.codAmount}
-                      </span>
-                    </h5>
-                  </div>
+                  <>
+                    <p className="m-0 font-bold">COD AMOUNT</p>
+                    <p
+                      className="m-0 text-[17px] leading-tight font-bold whitespace-nowrap"
+                      style={{ color: GREEN }}
+                    >
+                      {money(shipment.codAmount)}
+                    </p>
+                  </>
                 )}
+              {statusLabel && (
+                <p className="m-0 font-bold text-[#a9740a]">
+                  Payment: {statusLabel}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <table className="mt-2.5 w-full border-collapse text-[#111]">
+        <thead>
+          <tr style={{ backgroundColor: GREEN_TINT, color: GREEN }}>
+            <th className="w-[26px]" />
+            <th className="py-1 pr-2 text-start">Item / Product</th>
+            <th className="w-[58px] px-1 py-1 text-center">Price</th>
+            <th className="w-[36px] px-1 py-1 text-center">Qty</th>
+            <th className="w-[54px] px-1 py-1 text-center">Weight</th>
+            <th className="w-[64px] px-2 py-1 text-end">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.items.map((item, i) => (
+            <tr
+              key={item.id}
+              className="border-b border-[#E3EBE6]"
+              style={i % 2 ? { backgroundColor: "#F4FAF6" } : undefined}
+            >
+              <td className="py-1 pl-1 align-top font-bold">
+                {String(i + 1).padStart(2, "0")}.
+              </td>
+              <td className="py-1 pr-2 break-words">
+                {item.name}
+                {item.sku && (
+                  <span className="block text-[#555]">({item.sku})</span>
+                )}
+              </td>
+              <td className="px-1 py-1.5 text-center font-bold whitespace-nowrap">
+                {amount(item.unitPrice)}
+              </td>
+              <td className="px-1 py-1.5 text-center font-bold">
+                {item.quantity}
+              </td>
+              <td className="px-1 py-1.5 text-center font-bold whitespace-nowrap">
+                {/* Whole line, not one unit. Rounded to grams: 0.1 × 3. */}
+                {item.weight
+                  ? `${Number((Number(item.weight) * item.quantity).toFixed(3))}kg`
+                  : "—"}
+              </td>
+              <td className="px-2 py-1.5 text-end font-bold whitespace-nowrap">
+                {amount(Number(item.unitPrice) * item.quantity)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="invoice-keep relative mt-2.5 flex items-start justify-between gap-4">
+        {(order.status as unknown as string) === "CANCELED" && (
+          // Rubber-stamp look. Anchored to this row, not the whole invoice,
+          // so it stays on the totals however many items come before it.
+          <div
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] select-none"
+            style={{ top: "62%", left: "62%" }}
+          >
+            <div
+              className="rounded-md border-[3px] px-4 py-1"
+              style={{
+                borderColor: RED,
+                boxShadow: `0 0 0 2px #fff, 0 0 0 3px ${RED}`,
+              }}
+            >
+              <span
+                className="block text-[20px] font-extrabold tracking-[0.1em] uppercase"
+                style={{ color: RED }}
+              >
+                Cancelled
+              </span>
             </div>
           </div>
         )}
-
-        <div className="mb-5 overflow-hidden rounded-md border border-[#dbdfea]">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr style={{ backgroundColor: GREEN_TINT }}>
-                <th className="px-4 py-2.5 text-[#111]">Item</th>
-                <th className="px-4 py-2.5 text-[#111]">Price</th>
-                <th className="px-4 py-2.5 text-[#111]">Qty</th>
-                <th className="px-4 py-2.5 text-right text-[#111]">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {order.items.map((item) => (
-                <tr key={item.id} className="border-b border-[#dbdfea]">
-                  <td className="px-4 py-2.5">
-                    {item.name}{" "}
-                    {item.sku && (
-                      <span className="text-[#b5b5b5]">({item.sku})</span>
-                    )}{" "}
-                    {item.weight && (
-                      <span className="text-[#b5b5b5]">— {item.weight} kg</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {order.currency} {item.unitPrice}
-                  </td>
-                  <td className="px-4 py-2.5">{item.quantity}</td>
-                  <td className="px-4 py-2.5 text-right">
-                    {order.currency}{" "}
-                    {(Number(item.unitPrice) * item.quantity).toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="relative flex items-start justify-between gap-5">
-          {(order.status as unknown as string) === "CANCELED" && (
-            // Rotated double-ring rubber-stamp look, red-on-white so it reads
-            // clearly on screen and reprints correctly (the print-color-adjust
-            // override above already forces backgrounds/borders through).
-            // Anchored to THIS row (Payment Information / Grand Total),
-            // not the whole card — a fixed percentage-of-card offset drifted
-            // off target on any order with more/fewer item rows than the
-            // reference invoice had; anchoring here keeps it landing on the
-            // totals regardless of item count.
-            <div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] select-none"
-              style={{ top: "78%", left: "68%" }}
-            >
-              <div
-                className="rounded-md border-[4px] px-5 py-1.5"
-                style={{
-                  borderColor: "#c53030",
-                  boxShadow: "0 0 0 2px #fff, 0 0 0 4px #c53030",
-                }}
-              >
-                <span
-                  className="block text-[22px] font-extrabold tracking-[0.1em] uppercase"
-                  style={{ color: "#c53030" }}
-                >
-                  Cancelled
-                </span>
-              </div>
-            </div>
-          )}
-          <div className="flex w-[48%] flex-col gap-2.5 rounded-md border border-[#dbdfea] px-5 py-4">
-            <div className="flex items-center gap-2">
-              {cardIcon}
-              <p className="m-0 font-bold" style={{ color: GREEN }}>
-                Payment Information
-              </p>
-            </div>
-            <div className="flex items-center justify-between text-[#111]">
-              <span className="font-semibold">Payment Method</span>
+        <div className="min-w-0 flex-1 rounded-[5px] border border-[#CFE3D6]">
+          <p
+            className="m-0 rounded-t-[4px] px-3 py-1.5 font-bold"
+            style={{ color: GREEN, backgroundColor: GREEN_TINT }}
+          >
+            PAYMENT INFORMATION
+          </p>
+          <div className="flex flex-col gap-1 px-3 py-1.5">
+            <Row label="Payment Method">
               {paymentProvider && !isCod ? (
                 <span
-                  className={`rounded-sm px-2 py-0.5 text-xs font-bold ${PAYMENT_PROVIDER_BADGE_STYLE[paymentProvider] ?? "bg-[#4a5568] text-white"}`}
+                  className={`rounded-sm px-2 py-0.5 text-[10px] ${PAYMENT_PROVIDER_BADGE_STYLE[paymentProvider] ?? "bg-[#4a5568] text-white"}`}
                 >
                   {PAYMENT_PROVIDER_DISPLAY_NAME[paymentProvider] ??
                     paymentProvider}
                 </span>
+              ) : paymentProvider ? (
+                PAYMENT_PROVIDER_DISPLAY_NAME[paymentProvider]
               ) : (
-                <span>
-                  {paymentProvider
-                    ? (PAYMENT_PROVIDER_DISPLAY_NAME[paymentProvider] ??
-                      paymentProvider)
-                    : "—"}
-                </span>
+                "—"
               )}
-            </div>
-            <div className="flex items-center justify-between text-[#111]">
-              <span className="font-semibold">Payment Status</span>
-              {paymentStatus && (
+            </Row>
+            <Row label="Payment Status">
+              {paymentStatus ? (
                 <span
-                  className={`rounded-pill px-2.5 py-0.5 text-xs font-bold uppercase ${PAYMENT_STATUS_STYLE[paymentStatus] ?? "bg-[#eef0f3] text-[#4a5568]"}`}
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] ${PAYMENT_STATUS_STYLE[paymentStatus] ?? "bg-[#eef0f3] text-[#4a5568]"}`}
                 >
-                  {PAYMENT_STATUS_DISPLAY_NAME[paymentStatus] ?? paymentStatus}
+                  {statusLabel}
                 </span>
+              ) : (
+                "—"
               )}
-            </div>
-            <div className="flex justify-between text-[#111]">
-              <span className="font-semibold">Paid Amount</span>
-              <span
-                className={paidAmount > 0 ? "font-bold" : ""}
-                style={paidAmount > 0 ? { color: GREEN } : undefined}
-              >
-                {order.currency} {paidAmount.toFixed(0)}
-              </span>
-            </div>
+            </Row>
+            <Row label="Paid Amount" color={paidAmount > 0 ? GREEN : INK}>
+              {money(paidAmount)}
+            </Row>
             <div
-              className="flex justify-between font-bold"
-              style={{ color: dueAmount > 0 ? "#c53030" : GREEN }}
+              className="flex justify-between border-t border-[#E3EBE6] pt-1.5 font-bold"
+              style={{ color: dueAmount > 0 ? RED : GREEN }}
             >
               <span>Due Amount</span>
-              <span>
-                {order.currency} {dueAmount.toFixed(0)}
-              </span>
+              <span className="text-[12.5px]">{money(dueAmount)}</span>
             </div>
-            {isCod && dueAmount > 0 && paymentStatus !== "CANCELED" && (
-              <div className="mt-1 flex items-center gap-2 rounded-md bg-[#fdf3d9] px-3 py-2 text-xs text-[#a9740a]">
-                {warningIcon}
-                Please pay the delivery person the due amount.
-              </div>
-            )}
-            {!isCod && paidAmount > 0 && dueAmount === 0 && (
-              <div
-                className="mt-1 flex items-center gap-2 rounded-md bg-[#e6f7ee] px-3 py-2 text-xs"
-                style={{ color: GREEN }}
-              >
-                {checkCircleIcon(GREEN)}
-                Payment completed successfully. Thank you!
-              </div>
-            )}
-            {settings?.stampEnabled && settings.stampImageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={settings.stampImageUrl}
-                alt="Stamp"
-                className="mt-2 h-24 w-24 object-contain opacity-90"
-              />
-            )}
-          </div>
-          <div className="flex w-[48%] flex-col gap-1 text-[#111]">
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-              <span>
-                {order.currency} {order.subTotal}
-              </span>
-            </div>
-            {displayDiscount > 0 && (
-              <div className="flex justify-between">
-                <span>
-                  Discount{order.couponCode ? ` (${order.couponCode})` : ""}
-                </span>
-                <span>
-                  -{order.currency} {displayDiscount.toFixed(2)}
-                </span>
-              </div>
-            )}
-            {Number(order.shippingAmount) > 0 && (
-              <div className="flex justify-between">
-                <span>Shipping cost</span>
-                <span>
-                  {order.currency} {order.shippingAmount}
-                </span>
-              </div>
-            )}
-            {Number(order.taxAmount) > 0 && (
-              <div className="flex justify-between">
-                <span>
-                  {taxIncluded ? "VAT included" : "Tax"}
-                  {taxRatePercent !== null ? ` (${taxRatePercent}%)` : ""}
-                </span>
-                <span>
-                  {order.currency} {order.taxAmount}
-                </span>
-              </div>
-            )}
-            {Number(order.codFee) > 0 && (
-              <div className="flex justify-between">
-                <span>COD Fee</span>
-                <span>
-                  {order.currency} {order.codFee}
-                </span>
-              </div>
-            )}
-            <div className="mt-1 flex justify-between border-t border-dashed border-[#c7ccd6] pt-2.5 text-base font-bold">
-              <span className="text-[#111]">Grand Total</span>
-              <span style={{ color: GREEN }}>
-                {order.currency} {order.totalAmount}
-              </span>
-            </div>
-            {paidAmount > 0 && (
-              <>
-                <div
-                  className="mt-1 flex justify-between rounded-sm px-2 py-1.5 font-semibold"
-                  style={{ backgroundColor: GREEN_TINT, color: GREEN }}
-                >
-                  <span>Paid Amount</span>
-                  <span>
-                    - {order.currency} {paidAmount.toFixed(0)}
-                  </span>
-                </div>
-                <div
-                  className="flex items-center justify-between rounded-sm px-2 py-2 text-base font-bold text-white"
-                  style={{ backgroundColor: GREEN_DARK }}
-                >
-                  <span className="flex items-center gap-1.5">
-                    {checkCircleIcon("#fff")} Total Paid
-                  </span>
-                  <span>
-                    {order.currency} {dueAmount.toFixed(0)}
-                  </span>
-                </div>
-              </>
-            )}
           </div>
         </div>
 
-        <div
-          className="mt-5 flex items-center justify-center gap-2 rounded-md py-3 text-sm font-semibold text-white"
-          style={{ backgroundColor: GREEN_DARK }}
-        >
-          {shieldCheckIcon}
-          Thank you for shopping with{" "}
-          <span style={{ color: "#f0c419" }}>{companyName}</span>!
-        </div>
-
-        {settings?.termsAndConditions && (
-          <div className="mt-5 rounded-md border border-[#dbdfea] px-5 py-4">
-            <p className="mb-1 font-bold text-[#111]">
-              Terms &amp; Conditions:
-            </p>
-            <p className="m-0 whitespace-pre-wrap">
-              {settings.termsAndConditions}
-            </p>
-          </div>
-        )}
-
-        {/* Contact strip. Every value comes from Settings > Invoices — the
-            website, Facebook and trust lines used to be hardcoded literals
-            here beside a settings-driven phone, so updating company details
-            refreshed one tile and silently left the rest stale. A blank
-            value now hides its tile rather than printing a dash. */}
-        {(() => {
-          const tiles = [
-            {
-              icon: headsetIcon,
-              label: "Need Help?",
-              value: settings?.companyPhone,
-            },
-            {
-              icon: globeIcon,
-              label: "Visit Our Website",
-              value: settings?.companyWebsite,
-            },
-            {
-              icon: facebookIcon,
-              label: "Like Our Page",
-              value: settings?.companyFacebook,
-            },
-            {
-              icon: leafIcon,
-              label: settings?.trustBadgeTitle,
-              value: settings?.trustBadgeSubtitle,
-            },
-          ].filter((t) => t.label && t.value);
-
-          if (tiles.length === 0) return null;
-
-          return (
-            <div
-              className="mt-5 grid gap-4 rounded-md bg-[#f5f6fa] px-5 py-4 text-xs text-[#111]"
-              style={{
-                gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`,
-              }}
+        <div className="flex min-w-[246px] flex-1 flex-col gap-1">
+          <Row label="Subtotal">{money(order.subTotal)}</Row>
+          {displayDiscount > 0 && (
+            <Row
+              label={`Discount${order.couponCode ? ` (${order.couponCode})` : ""}`}
+              color={RED}
             >
-              {tiles.map((tile, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  {tile.icon}
-                  <div>
-                    <p className="m-0 font-semibold">{tile.label}</p>
-                    <p className="m-0 text-[#666]">{tile.value}</p>
-                  </div>
-                </div>
-              ))}
+              -{money(displayDiscount)}
+            </Row>
+          )}
+          {Number(order.shippingAmount) > 0 && (
+            <Row label="Shipping cost">{money(order.shippingAmount)}</Row>
+          )}
+          {Number(order.taxAmount) > 0 && (
+            <Row
+              label={`${taxIncluded ? "VAT included" : "Tax"}${taxRatePercent !== null ? ` (${taxRatePercent}%)` : ""}`}
+            >
+              {money(order.taxAmount)}
+            </Row>
+          )}
+          {Number(order.codFee) > 0 && (
+            <Row label="COD Fee">{money(order.codFee)}</Row>
+          )}
+          <div
+            className="flex items-center justify-between gap-3 border-t border-[#CFE3D6] pt-1.5 font-bold whitespace-nowrap"
+            style={{ color: GREEN }}
+          >
+            <span className="text-[12px]">GRAND TOTAL</span>
+            <span className="text-[15px]">{money(order.totalAmount)}</span>
+          </div>
+          {isCod && dueAmount > 0 && paymentStatus !== "CANCELED" && (
+            <div className="mt-1 flex items-center gap-1.5 bg-[#fdf3d9] px-1.5 py-1.5 text-[10.5px] whitespace-nowrap text-[#a9740a]">
+              {warningIcon}
+              Please pay the delivery person the due amount.
             </div>
-          );
-        })()}
+          )}
+          {!isCod && paidAmount > 0 && dueAmount === 0 && (
+            <div
+              className="mt-1 px-2 py-1.5 text-[10.5px]"
+              style={{ color: GREEN, backgroundColor: GREEN_TINT }}
+            >
+              Payment completed successfully. Thank you!
+            </div>
+          )}
+        </div>
       </div>
+
+      {settings?.stampEnabled && settings.stampImageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={settings.stampImageUrl}
+          alt="Stamp"
+          className="invoice-keep mt-2 h-20 w-20 object-contain opacity-90"
+        />
+      )}
+
+      {settings?.termsAndConditions && (
+        <div className="mt-2.5 rounded-[5px] border border-[#CFE3D6] px-3 py-2">
+          <p className="m-0 font-bold text-[#111]">Terms &amp; Conditions:</p>
+          <p className="m-0 whitespace-pre-wrap">
+            {settings.termsAndConditions}
+          </p>
+        </div>
+      )}
+
+      <div
+        className="invoice-keep mt-2.5 rounded-[5px] border-[1.5px] py-1.5 text-center text-[12px] font-bold"
+        style={{ borderColor: GREEN, color: GREEN }}
+      >
+        Thank you for shopping with {companyName}!
+      </div>
+
+      {/* Every value comes from Settings > Invoices; a blank one hides its
+          column rather than printing a dash. */}
+      {footer.length > 0 && (
+        <div className="invoice-keep mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 rounded-[4px] bg-[#F1F4F2] px-3 py-1.5 text-[10px]">
+          {footer.map((tile) => (
+            <div key={tile.label} className="min-w-0 break-words">
+              <p className="m-0 font-bold" style={{ color: GREEN }}>
+                {tile.label}
+              </p>
+              {/* "number | number" prints one per line. */}
+              <p className="m-0 whitespace-pre-line">
+                {tile.value?.replace(/\s*\|\s*/g, "\n")}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

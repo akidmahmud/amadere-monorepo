@@ -1,7 +1,12 @@
 "use client";
 
-import { use, useEffect } from "react";
+import { use } from "react";
 import { useWholesaleOrder } from "@/hooks/useWholesale";
+import {
+  InvoiceSheet,
+  useAutoPrint,
+  useInvoiceBrandingReady,
+} from "@/components/orders/InvoiceSheet";
 import { WholesaleInvoiceDocument } from "@/components/wholesale/WholesaleInvoiceDocument";
 
 // Outside the app shell, exactly like print/orders/[id]/invoice — print and
@@ -15,12 +20,8 @@ export default function WholesaleInvoicePrintPage({
   const { id } = use(params);
   const { data: order, isLoading, error } = useWholesaleOrder(Number(id));
 
-  useEffect(() => {
-    // ?preview=1 skips the auto-print dialog — useful to just look at it.
-    if (order && !new URLSearchParams(window.location.search).has("preview")) {
-      setTimeout(() => window.print(), 300);
-    }
-  }, [order]);
+  const brandingReady = useInvoiceBrandingReady();
+  useAutoPrint(!!order && brandingReady);
 
   if (error) {
     return (
@@ -29,8 +30,12 @@ export default function WholesaleInvoicePrintPage({
       </p>
     );
   }
-  if (isLoading || !order)
+  if (isLoading || !brandingReady || !order)
     return <p className="p-8 text-sm text-muted">Loading…</p>;
 
-  return <WholesaleInvoiceDocument order={order} />;
+  return (
+    <InvoiceSheet lineCount={order.items.length}>
+      <WholesaleInvoiceDocument order={order} />
+    </InvoiceSheet>
+  );
 }

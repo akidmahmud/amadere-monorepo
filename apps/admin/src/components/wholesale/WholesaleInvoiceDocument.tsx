@@ -68,7 +68,7 @@ export function WholesaleInvoiceDocument({
   const outstanding = Number(order.due);
 
   return (
-    <div className="mx-auto max-w-3xl bg-white p-10 text-black print:p-0">
+    <div className="mx-auto max-w-3xl bg-white p-10 text-black print:max-w-none print:p-0">
       <div className="flex items-start justify-between gap-6 border-b border-neutral-300 pb-6">
         <div>
           {settings?.companyLogoUrl ? (
