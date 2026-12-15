@@ -34,7 +34,7 @@ export default function WholesaleInvoicePrintPage({
     return <p className="p-8 text-sm text-muted">Loading…</p>;
 
   return (
-    <InvoiceSheet lineCount={order.items.length}>
+    <InvoiceSheet>
       <WholesaleInvoiceDocument order={order} />
     </InvoiceSheet>
   );

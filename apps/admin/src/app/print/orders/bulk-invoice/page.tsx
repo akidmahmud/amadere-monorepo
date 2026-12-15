@@ -8,12 +8,13 @@ import { ADMIN_ORDERS_KEY, type AdminOrder } from "@/hooks/useOrders";
 import { InvoiceDocument } from "@/components/orders/InvoiceDocument";
 import {
   InvoiceSheet,
+  pairForPrint,
   useAutoPrint,
   useInvoiceBrandingReady,
 } from "@/components/orders/InvoiceSheet";
 
-// Prints every selected order's invoice on its own A4 landscape sheet,
-// in the order selected — the browser's own print dialog then produces one combined PDF via "Save as
+// Prints the selected orders' invoices two per A4 landscape page (see
+// pairForPrint), in the order selected — the browser's own print dialog then produces one combined PDF via "Save as
 // PDF" (same no-PDF-library constraint as the single-order invoice page;
 // this is the bulk equivalent of that same approach).
 function BulkInvoicePrintPageInner() {
@@ -46,9 +47,11 @@ function BulkInvoicePrintPageInner() {
 
   return (
     <div>
-      {orders.map((order) => (
-        <InvoiceSheet key={order.id} lineCount={order.items.length}>
-          <InvoiceDocument order={order} />
+      {pairForPrint(orders).map((page) => (
+        <InvoiceSheet key={page[0].id}>
+          {page.map((order) => (
+            <InvoiceDocument key={order.id} order={order} />
+          ))}
         </InvoiceSheet>
       ))}
     </div>

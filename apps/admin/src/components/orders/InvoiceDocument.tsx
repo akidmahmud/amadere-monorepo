@@ -6,6 +6,7 @@ import {
   type InvoiceDateFormat,
 } from "@/hooks/useInvoiceSettings";
 import { useInvoiceTemplateSettings } from "@/hooks/useInvoiceTemplateSettings";
+import { HALF_WIDTH_MAX_LINES } from "@/components/orders/InvoiceSheet";
 import {
   buildInvoiceMergeTags,
   renderInvoiceTemplate,
@@ -139,7 +140,7 @@ function Row({
 
 // Shared by the single-order print page (print/orders/[id]/invoice) and the
 // bulk print page (print/orders/bulk-invoice) — same invoice layout either
-// way. Page width, the second copy and page breaks belong to InvoiceSheet;
+// way. Page width, pairing and page breaks belong to InvoiceSheet;
 // this only fills the width it is given, always at the same font sizes.
 // Company info, date
 // format, invoice prefix, and the confirmed-order gate all come from
@@ -147,7 +148,7 @@ function Row({
 // wherever it's printed from, reflects the same site-wide configuration.
 // Renders the site-wide custom template from Settings > Invoice Template
 // when one is configured and enabled; otherwise falls back to this
-// built-in layout (the confirmed two-up A4 landscape Amader design).
+// built-in layout (the confirmed A4 landscape Amader design).
 export function InvoiceDocument({ order }: { order: AdminOrder }) {
   const { data: settings } = useInvoiceSettings();
   const { data: templateSettings } = useInvoiceTemplateSettings();
@@ -239,6 +240,10 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
       value: settings?.trustBadgeSubtitle,
     },
   ].filter((t) => t.label && t.value);
+  // Long orders run in two columns (left half, then right half) with tighter
+  // rows, SKU beside the name. Same font size, only less air.
+  const compact = order.items.length > HALF_WIDTH_MAX_LINES;
+  const cellY = compact ? "py-px leading-[1.35]" : "py-1.5";
   const money = (v: string | number) => `${order.currency} ${amount(v)}`;
   const parcelRows = shipment
     ? [
@@ -256,7 +261,7 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
     <div
       dir={languageSupport === "arabic" ? "rtl" : "ltr"}
       style={{ fontFamily: bodyFontStack }}
-      className="text-[11px] leading-[1.45] text-[#555]"
+      className={`text-[11px] leading-[1.45] text-[#555] ${compact ? "invoice-columns" : ""}`}
     >
       {settings?.customFontEnabled && settings.customFontFamily && (
         <style>{`@import url('https://fonts.googleapis.com/css2?family=${encodeURIComponent(settings.customFontFamily)}&display=swap');`}</style>
@@ -396,10 +401,26 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
           <tr style={{ backgroundColor: GREEN_TINT, color: GREEN }}>
             <th className="w-[26px]" />
             <th className="py-1 pr-2 text-start">Item / Product</th>
-            <th className="w-[58px] px-1 py-1 text-center">Price</th>
-            <th className="w-[36px] px-1 py-1 text-center">Qty</th>
-            <th className="w-[54px] px-1 py-1 text-center">Weight</th>
-            <th className="w-[64px] px-2 py-1 text-end">Total</th>
+            <th
+              className={`${compact ? "w-[46px]" : "w-[58px]"} px-1 py-1 text-center`}
+            >
+              Price
+            </th>
+            <th
+              className={`${compact ? "w-[28px]" : "w-[36px]"} px-1 py-1 text-center`}
+            >
+              Qty
+            </th>
+            <th
+              className={`${compact ? "w-[46px]" : "w-[54px]"} px-1 py-1 text-center`}
+            >
+              Weight
+            </th>
+            <th
+              className={`${compact ? "w-[54px]" : "w-[64px]"} px-2 py-1 text-end`}
+            >
+              Total
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -409,28 +430,38 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
               className="border-b border-[#E3EBE6]"
               style={i % 2 ? { backgroundColor: "#F4FAF6" } : undefined}
             >
-              <td className="py-1 pl-1 align-top font-bold">
+              <td
+                className={`pl-1 align-top font-bold ${compact ? cellY : "py-1"}`}
+              >
                 {String(i + 1).padStart(2, "0")}.
               </td>
-              <td className="py-1 pr-2 break-words">
+              <td className={`pr-2 break-words ${compact ? cellY : "py-1"}`}>
                 {item.name}
                 {item.sku && (
-                  <span className="block text-[#555]">({item.sku})</span>
+                  <span className={`text-[#555] ${compact ? "" : "block"}`}>
+                    {compact && " "}({item.sku})
+                  </span>
                 )}
               </td>
-              <td className="px-1 py-1.5 text-center font-bold whitespace-nowrap">
+              <td
+                className={`px-1 text-center font-bold whitespace-nowrap ${cellY}`}
+              >
                 {amount(item.unitPrice)}
               </td>
-              <td className="px-1 py-1.5 text-center font-bold">
+              <td className={`px-1 text-center font-bold ${cellY}`}>
                 {item.quantity}
               </td>
-              <td className="px-1 py-1.5 text-center font-bold whitespace-nowrap">
+              <td
+                className={`px-1 text-center font-bold whitespace-nowrap ${cellY}`}
+              >
                 {/* Whole line, not one unit. Rounded to grams: 0.1 × 3. */}
                 {item.weight
                   ? `${Number((Number(item.weight) * item.quantity).toFixed(3))}kg`
                   : "—"}
               </td>
-              <td className="px-2 py-1.5 text-end font-bold whitespace-nowrap">
+              <td
+                className={`px-2 text-end font-bold whitespace-nowrap ${cellY}`}
+              >
                 {amount(Number(item.unitPrice) * item.quantity)}
               </td>
             </tr>

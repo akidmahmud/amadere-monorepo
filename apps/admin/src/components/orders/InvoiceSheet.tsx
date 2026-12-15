@@ -1,34 +1,46 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { Children, useEffect, type ReactNode } from "react";
 import { useInvoiceSettings } from "@/hooks/useInvoiceSettings";
 import { useInvoiceTemplateSettings } from "@/hooks/useInvoiceTemplateSettings";
 
-/** Up to this many product lines an invoice takes half the page width. */
-const HALF_WIDTH_MAX_LINES = 3;
+/** An order with more product lines than this doesn't fit in half a page. */
+export const HALF_WIDTH_MAX_LINES = 3;
+
+/**
+ * Splits a bulk print into pages: two different orders side by side, in the
+ * order given. An order with 4+ product lines gets a page to itself, and so
+ * does one left without a neighbour. Lines are counted, not units.
+ */
+export function pairForPrint<T extends { items: unknown[] }>(
+  orders: T[],
+): T[][] {
+  const fitsHalf = (o: T) => o.items.length <= HALF_WIDTH_MAX_LINES;
+  const pages: T[][] = [];
+  for (const order of orders) {
+    const last = pages.at(-1);
+    if (last?.length === 1 && fitsHalf(last[0]) && fitsHalf(order))
+      last.push(order);
+    else pages.push([order]);
+  }
+  return pages;
+}
 
 /**
  * Resolves the printed paper: A4 landscape, fixed font sizes, any height.
  *
- * 1–3 product lines: half width, the same invoice printed twice side by side
- * with a dashed cutting line. 4+ lines: one invoice across the full width.
- * Lines are counted, not units. Content is never scaled to fit: whatever is
- * taller than the paper flows onto further landscape pages, and the next
- * order always starts on a new one.
+ * One invoice takes the whole page; two share it with a dashed cutting line
+ * down the middle. Content is never scaled to fit: whatever is taller than
+ * the paper flows onto further landscape pages, and the next sheet always
+ * starts on a new one.
  */
-export function InvoiceSheet({
-  lineCount,
-  children,
-}: {
-  lineCount: number;
-  children: ReactNode;
-}) {
-  const half = lineCount <= HALF_WIDTH_MAX_LINES;
+export function InvoiceSheet({ children }: { children: ReactNode }) {
   return (
     <div className="invoice-sheet">
       <style>{SHEET_CSS}</style>
-      <div className="invoice-slot">{children}</div>
-      {half && <div className="invoice-slot invoice-slot-cut">{children}</div>}
+      {Children.map(children, (invoice) => (
+        <div className="invoice-slot">{invoice}</div>
+      ))}
     </div>
   );
 }
@@ -41,7 +53,8 @@ const SHEET_CSS = `
 @page { size: A4 landscape; margin: 0; }
 .invoice-sheet { display: flex; width: 297mm; min-height: 209mm; margin: 0 auto; background: #fff; }
 .invoice-slot { flex: 1 1 0; min-width: 0; padding: 6mm 10mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.invoice-slot-cut { border-left: 1px dashed #9aa5a0; }
+.invoice-slot + .invoice-slot { border-left: 1px dashed #9aa5a0; }
+.invoice-columns { columns: 2; column-gap: 20mm; }
 .invoice-slot thead { display: table-header-group; }
 .invoice-slot tr, .invoice-keep { break-inside: avoid; }
 @media screen {

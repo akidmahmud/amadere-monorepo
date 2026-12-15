@@ -24,7 +24,7 @@ export default function InvoicePrintPage({ params }: { params: Promise<{ id: str
   if (isLoading || !brandingReady || !order) return <p className="p-8 text-sm text-muted">Loading…</p>;
 
   return (
-    <InvoiceSheet lineCount={order.items.length}>
+    <InvoiceSheet>
       <InvoiceDocument order={order} />
     </InvoiceSheet>
   );
