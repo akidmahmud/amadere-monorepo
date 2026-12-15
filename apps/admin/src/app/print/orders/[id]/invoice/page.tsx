@@ -5,6 +5,7 @@ import { useOrder } from "@/hooks/useOrders";
 import { InvoiceDocument } from "@/components/orders/InvoiceDocument";
 import {
   InvoiceSheet,
+  fitsHalf,
   useAutoPrint,
   useInvoiceBrandingReady,
 } from "@/components/orders/InvoiceSheet";
@@ -24,7 +25,7 @@ export default function InvoicePrintPage({ params }: { params: Promise<{ id: str
   if (isLoading || !brandingReady || !order) return <p className="p-8 text-sm text-muted">Loading…</p>;
 
   return (
-    <InvoiceSheet>
+    <InvoiceSheet centered={fitsHalf(order)}>
       <InvoiceDocument order={order} />
     </InvoiceSheet>
   );

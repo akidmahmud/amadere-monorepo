@@ -4,6 +4,7 @@ import { use } from "react";
 import { useWholesaleOrder } from "@/hooks/useWholesale";
 import {
   InvoiceSheet,
+  fitsHalf,
   useAutoPrint,
   useInvoiceBrandingReady,
 } from "@/components/orders/InvoiceSheet";
@@ -34,7 +35,7 @@ export default function WholesaleInvoicePrintPage({
     return <p className="p-8 text-sm text-muted">Loading…</p>;
 
   return (
-    <InvoiceSheet>
+    <InvoiceSheet centered={fitsHalf(order)}>
       <WholesaleInvoiceDocument order={order} />
     </InvoiceSheet>
   );

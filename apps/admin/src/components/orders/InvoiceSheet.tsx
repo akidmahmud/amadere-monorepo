@@ -7,15 +7,18 @@ import { useInvoiceTemplateSettings } from "@/hooks/useInvoiceTemplateSettings";
 /** An order with more product lines than this doesn't fit in half a page. */
 export const HALF_WIDTH_MAX_LINES = 3;
 
+export const fitsHalf = (order: { items: unknown[] }) =>
+  order.items.length <= HALF_WIDTH_MAX_LINES;
+
 /**
  * Splits a bulk print into pages: two different orders side by side, in the
- * order given. An order with 4+ product lines gets a page to itself, and so
- * does one left without a neighbour. Lines are counted, not units.
+ * order given. An order with 4+ product lines gets a page to itself. A short
+ * one left without a neighbour keeps its half-page size (see `centered`).
+ * Lines are counted, not units.
  */
 export function pairForPrint<T extends { items: unknown[] }>(
   orders: T[],
 ): T[][] {
-  const fitsHalf = (o: T) => o.items.length <= HALF_WIDTH_MAX_LINES;
   const pages: T[][] = [];
   for (const order of orders) {
     const last = pages.at(-1);
@@ -29,14 +32,20 @@ export function pairForPrint<T extends { items: unknown[] }>(
 /**
  * Resolves the printed paper: A4 landscape, fixed font sizes, any height.
  *
- * One invoice takes the whole page; two share it with a dashed cutting line
- * down the middle. Content is never scaled to fit: whatever is taller than
+ * One invoice takes the whole page, or with `centered` half its width in the
+ * middle; two share it with a dashed cutting line down the middle. Content is never scaled to fit: whatever is taller than
  * the paper flows onto further landscape pages, and the next sheet always
  * starts on a new one.
  */
-export function InvoiceSheet({ children }: { children: ReactNode }) {
+export function InvoiceSheet({
+  centered = false,
+  children,
+}: {
+  centered?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="invoice-sheet">
+    <div className={`invoice-sheet ${centered ? "invoice-centered" : ""}`}>
       <style>{SHEET_CSS}</style>
       {Children.map(children, (invoice) => (
         <div className="invoice-slot">{invoice}</div>
@@ -54,6 +63,7 @@ const SHEET_CSS = `
 .invoice-sheet { display: flex; width: 297mm; min-height: 209mm; margin: 0 auto; background: #fff; }
 .invoice-slot { flex: 1 1 0; min-width: 0; padding: 6mm 10mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .invoice-slot + .invoice-slot { border-left: 1px dashed #9aa5a0; }
+.invoice-centered .invoice-slot { flex: 0 0 50%; margin: 0 auto; }
 .invoice-columns { columns: 2; column-gap: 20mm; }
 .invoice-slot thead { display: table-header-group; }
 .invoice-slot tr, .invoice-keep { break-inside: avoid; }

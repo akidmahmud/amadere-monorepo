@@ -8,6 +8,7 @@ import { ADMIN_ORDERS_KEY, type AdminOrder } from "@/hooks/useOrders";
 import { InvoiceDocument } from "@/components/orders/InvoiceDocument";
 import {
   InvoiceSheet,
+  fitsHalf,
   pairForPrint,
   useAutoPrint,
   useInvoiceBrandingReady,
@@ -48,7 +49,10 @@ function BulkInvoicePrintPageInner() {
   return (
     <div>
       {pairForPrint(orders).map((page) => (
-        <InvoiceSheet key={page[0].id}>
+        <InvoiceSheet
+          key={page[0].id}
+          centered={page.length === 1 && fitsHalf(page[0])}
+        >
           {page.map((order) => (
             <InvoiceDocument key={order.id} order={order} />
           ))}
