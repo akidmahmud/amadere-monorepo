@@ -128,7 +128,12 @@ export function InvoicePreview({ draft }: { draft: InvoiceSettings }) {
             className="mx-auto overflow-x-auto bg-white shadow-sm"
             style={{ zoom: 0.8 }}
           >
-            <WholesaleInvoiceDocument order={SAMPLE} settingsOverride={draft} />
+            <div className="bg-white p-10">
+              <WholesaleInvoiceDocument
+                order={SAMPLE}
+                settingsOverride={draft}
+              />
+            </div>
           </div>
         </div>
       )}

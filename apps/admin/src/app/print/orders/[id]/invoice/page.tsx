@@ -4,9 +4,7 @@ import { use } from "react";
 import { useOrder } from "@/hooks/useOrders";
 import { InvoiceDocument } from "@/components/orders/InvoiceDocument";
 import {
-  InvoiceSheet,
-  fitsHalf,
-  useAutoPrint,
+  InvoicePrint,
   useInvoiceBrandingReady,
 } from "@/components/orders/InvoiceSheet";
 
@@ -20,13 +18,8 @@ export default function InvoicePrintPage({ params }: { params: Promise<{ id: str
   const { data: order, isLoading } = useOrder(Number(id));
 
   const brandingReady = useInvoiceBrandingReady();
-  useAutoPrint(!!order && brandingReady);
 
   if (isLoading || !brandingReady || !order) return <p className="p-8 text-sm text-muted">Loading…</p>;
 
-  return (
-    <InvoiceSheet centered={fitsHalf(order)}>
-      <InvoiceDocument order={order} />
-    </InvoiceSheet>
-  );
+  return <InvoicePrint invoices={[<InvoiceDocument key={order.id} order={order} />]} />;
 }

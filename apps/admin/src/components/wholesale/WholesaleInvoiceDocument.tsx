@@ -68,7 +68,7 @@ export function WholesaleInvoiceDocument({
   const outstanding = Number(order.due);
 
   return (
-    <div className="mx-auto max-w-3xl bg-white p-10 text-black print:max-w-none print:p-0">
+    <div className="invoice-columns bg-white text-black">
       <div className="flex items-start justify-between gap-6 border-b border-neutral-300 pb-6">
         <div>
           {settings?.companyLogoUrl ? (
@@ -139,8 +139,8 @@ export function WholesaleInvoiceDocument({
         <thead>
           <tr className="border-b border-neutral-300 text-left text-xs uppercase text-neutral-500">
             <th className="py-2">Product</th>
-            <th className="py-2">Rate</th>
-            <th className="py-2">Qty</th>
+            <th className="px-3 py-2">Rate</th>
+            <th className="px-3 py-2">Qty</th>
             <th className="py-2 text-right">Amount</th>
           </tr>
         </thead>
@@ -155,8 +155,8 @@ export function WholesaleInvoiceDocument({
                   </span>
                 )}
               </td>
-              <td className="py-2">{money(item.unitPrice)}</td>
-              <td className="py-2">
+              <td className="px-3 py-2">{money(item.unitPrice)}</td>
+              <td className="px-3 py-2">
                 {item.quantity}
                 {item.returnedQty > 0 && (
                   <span className="block text-xs text-red-700">

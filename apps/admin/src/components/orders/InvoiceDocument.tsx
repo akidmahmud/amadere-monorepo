@@ -6,7 +6,6 @@ import {
   type InvoiceDateFormat,
 } from "@/hooks/useInvoiceSettings";
 import { useInvoiceTemplateSettings } from "@/hooks/useInvoiceTemplateSettings";
-import { HALF_WIDTH_MAX_LINES } from "@/components/orders/InvoiceSheet";
 import {
   buildInvoiceMergeTags,
   renderInvoiceTemplate,
@@ -240,9 +239,9 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
       value: settings?.trustBadgeSubtitle,
     },
   ].filter((t) => t.label && t.value);
-  // Long orders run in two columns (left half, then right half) with tighter
-  // rows, SKU beside the name. Same font size, only less air.
-  const compact = order.items.length > HALF_WIDTH_MAX_LINES;
+  // From 4 products on, rows are tighter with the SKU beside the name. Same
+  // font size, only less air.
+  const compact = order.items.length > 3;
   const cellY = compact ? "py-px leading-[1.35]" : "py-1.5";
   const money = (v: string | number) => `${order.currency} ${amount(v)}`;
   const parcelRows = shipment
@@ -261,7 +260,7 @@ export function InvoiceDocument({ order }: { order: AdminOrder }) {
     <div
       dir={languageSupport === "arabic" ? "rtl" : "ltr"}
       style={{ fontFamily: bodyFontStack }}
-      className={`text-[11px] leading-[1.45] text-[#555] ${compact ? "invoice-columns" : ""}`}
+      className="invoice-columns text-[11px] leading-[1.45] text-[#555]"
     >
       {settings?.customFontEnabled && settings.customFontFamily && (
         <style>{`@import url('https://fonts.googleapis.com/css2?family=${encodeURIComponent(settings.customFontFamily)}&display=swap');`}</style>

@@ -3,9 +3,7 @@
 import { use } from "react";
 import { useWholesaleOrder } from "@/hooks/useWholesale";
 import {
-  InvoiceSheet,
-  fitsHalf,
-  useAutoPrint,
+  InvoicePrint,
   useInvoiceBrandingReady,
 } from "@/components/orders/InvoiceSheet";
 import { WholesaleInvoiceDocument } from "@/components/wholesale/WholesaleInvoiceDocument";
@@ -22,7 +20,6 @@ export default function WholesaleInvoicePrintPage({
   const { data: order, isLoading, error } = useWholesaleOrder(Number(id));
 
   const brandingReady = useInvoiceBrandingReady();
-  useAutoPrint(!!order && brandingReady);
 
   if (error) {
     return (
@@ -35,8 +32,8 @@ export default function WholesaleInvoicePrintPage({
     return <p className="p-8 text-sm text-muted">Loading…</p>;
 
   return (
-    <InvoiceSheet centered={fitsHalf(order)}>
-      <WholesaleInvoiceDocument order={order} />
-    </InvoiceSheet>
+    <InvoicePrint
+      invoices={[<WholesaleInvoiceDocument key={order.id} order={order} />]}
+    />
   );
 }
