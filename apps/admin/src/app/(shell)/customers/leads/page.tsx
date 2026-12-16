@@ -42,6 +42,9 @@ const STATUS_STYLE: Record<LeadStatus, { bg: string; color: string }> = {
   CONVERTED: { bg: "#e8f5ec", color: GREEN },
   LOST: { bg: "#fdecee", color: "#be123c" },
   DNC: { bg: "#fdecee", color: "#9f1239" },
+  MISSED_CALL: { bg: "#fff7e6", color: "#b45309" },
+  NOT_REACHED: { bg: "#f1f5f9", color: "#475569" },
+  LAPSED: { bg: "#f3effb", color: "#6d4aa8" },
 };
 
 function AddLeadModal({ onClose }: { onClose: () => void }) {
@@ -225,6 +228,7 @@ export default function LeadCenterPage() {
                     <TH style={{ minWidth: 200 }}>Name</TH>
                     <TH>Phone</TH>
                     <TH>Lead source</TH>
+                    <TH>Sub source</TH>
                     <TH>Lead date</TH>
                     <TH style={{ minWidth: 180 }}>Interested product</TH>
                     <TH>Assign to</TH>
@@ -241,7 +245,7 @@ export default function LeadCenterPage() {
                 <tbody>
                   {(isLoading || data?.items.length === 0) && (
                     <tr>
-                      <td colSpan={14} className="px-3 py-10 text-center text-sm" style={{ color: FAINT }}>
+                      <td colSpan={15} className="px-3 py-10 text-center text-sm" style={{ color: FAINT }}>
                         {isLoading ? "Loading…" : "No leads. Import your lead sheet or add one."}
                       </td>
                     </tr>
@@ -263,6 +267,9 @@ export default function LeadCenterPage() {
                         </button>
                       </td>
                       <td className={td}>{l.leadSource ?? <span style={{ color: FAINT }}>—</span>}</td>
+                      <td className={`${td} max-w-[220px] truncate`} title={l.subSource ?? undefined}>
+                        {l.subSource ?? <span style={{ color: FAINT }}>—</span>}
+                      </td>
                       <td className={td}>{day(l.leadDate)}</td>
                       <td className={`${td} max-w-[220px] truncate`} title={l.interestedProduct ?? undefined}>
                         {l.interestedProduct ?? <span style={{ color: FAINT }}>—</span>}
@@ -327,7 +334,7 @@ export default function LeadCenterPage() {
           queryKey={["leads"]}
           title="Import Leads"
           noun="leads"
-          intro="Upload your lead sheet (.xlsx or .csv) as it is. Columns are matched by their header (Name, Number, Lead source, Lead date, Interested product, Assign to, Priority, Call date, Next call date, Customer feedback…). A sheet with only a Number column, or just the numbers with no header, works too: each number becomes a lead you fill in later. Numbers that are already a lead or already a customer are skipped. Nothing is saved until you press Import."
+          intro="Upload your lead sheet (.xlsx or .csv) as it is. Columns are matched by their header (Name, Number, Lead source, Sub source, Lead date, Interested product, Assign to, Priority, Status, Last call, Next call, Calls, Customer feedback…). A sheet with only a Number column, or just the numbers with no header, works too: each number becomes a lead you fill in later. Numbers that are already a lead or already a customer are skipped. Nothing is saved until you press Import."
         />
       )}
       <ConfirmDialog

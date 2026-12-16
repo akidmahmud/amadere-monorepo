@@ -299,10 +299,29 @@ export class OrderManagerService {
     const conditions = this.buildConditions(query, true, deletedOnly);
     const where = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
     const orderBy = deletedOnly
-      ? Prisma.sql`o.deleted_at DESC`
-      : Prisma.sql`o.created_at DESC`;
+      ? Prisma.sql`o.deleted_at DESC, o.id DESC`
+      : Prisma.sql`o.created_at DESC, o.id DESC`;
 
+    // `page` picks this page's order ids first, joining only what the filters
+    // need. Products, weight, courier attempts and thumbnail are then read for
+    // those orders alone — before, they were worked out for every matching
+    // order and all but one page thrown away (~0.8s for 20 rows).
     const rows = await this.prisma.client.$queryRaw<RawOrderManagerRow[]>`
+      WITH page AS MATERIALIZED (
+        SELECT o.id
+        FROM orders o
+        LEFT JOIN order_addresses oa ON oa.order_id = o.id AND oa.type = 'SHIPPING'
+        LEFT JOIN LATERAL (
+          SELECT provider FROM payments WHERE order_id = o.id ORDER BY created_at DESC LIMIT 1
+        ) p ON true
+        LEFT JOIN LATERAL (
+          SELECT provider FROM shipments WHERE order_id = o.id ORDER BY created_at DESC LIMIT 1
+        ) s ON true
+        ${FRAUD_CHECK_JOIN}
+        ${where}
+        ORDER BY ${orderBy}
+        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+      )
       SELECT o.id, o.order_number, o.status, o.total_amount, o.created_at, o.staff_note,
              o.exchange_of_order_id IS NOT NULL AS is_exchange,
              o.utm_source, o.utm_campaign, o.utm_medium, o.utm_content, o.utm_term, o.deleted_at, o.channel,
@@ -341,7 +360,8 @@ export class OrderManagerService {
              ca.attempts AS courier_attempts,
              COALESCE(fc.risk_level, 'UNKNOWN'::"RiskLevel") AS risk_level,
              oi.items AS items
-      FROM orders o
+      FROM page
+      JOIN orders o ON o.id = page.id
       LEFT JOIN order_addresses oa ON oa.order_id = o.id AND oa.type = 'SHIPPING'
       LEFT JOIN customers c ON c.id = o.customer_id
       LEFT JOIN admin_users au ON au.id = o.assigned_admin_id
@@ -352,13 +372,16 @@ export class OrderManagerService {
         SELECT id, provider, status, cod_amount, settled_cod_amount, collected_cod_amount, billed_charge
         FROM shipments WHERE order_id = o.id ORDER BY created_at DESC LIMIT 1
       ) s ON true
-      LEFT JOIN LATERAL (
-        SELECT COALESCE(SUM(COALESCE(pv.weight_override, pr.shippable_weight) * oi2.quantity), 0) AS kg
-        FROM order_items oi2
+      -- Grouped once for the page, not per order: per order it rescans the
+      -- product tables thousands of times when "All" is picked.
+      LEFT JOIN (
+        SELECT oi2.order_id, COALESCE(SUM(COALESCE(pv.weight_override, pr.shippable_weight) * oi2.quantity), 0) AS kg
+        FROM page pg
+        JOIN order_items oi2 ON oi2.order_id = pg.id
         LEFT JOIN product_variants pv ON pv.id = oi2.variant_id
         LEFT JOIN products pr ON pr.id = COALESCE(pv.product_id, oi2.product_id)
-        WHERE oi2.order_id = o.id
-      ) wt ON true
+        GROUP BY oi2.order_id
+      ) wt ON wt.order_id = o.id
       LEFT JOIN LATERAL (
         SELECT json_agg(json_build_object('provider', provider, 'status', status, 'shipmentId', id)) AS attempts
         FROM (
@@ -383,19 +406,16 @@ export class OrderManagerService {
                ) AS items
         FROM order_items WHERE order_id = o.id
       ) oi ON true
-      LEFT JOIN LATERAL (
-        SELECT m.url
-        FROM order_items oi
+      LEFT JOIN (
+        SELECT DISTINCT ON (oi.order_id) oi.order_id, m.url
+        FROM page pg
+        JOIN order_items oi ON oi.order_id = pg.id
         JOIN product_media pm ON pm.product_id = oi.product_id AND pm.is_primary = true
         JOIN media m ON m.id = pm.media_id
-        WHERE oi.order_id = o.id
-        ORDER BY oi.id ASC
-        LIMIT 1
-      ) thumb ON true
+        ORDER BY oi.order_id, oi.id ASC
+      ) thumb ON thumb.order_id = o.id
       ${FRAUD_CHECK_JOIN}
-      ${where}
       ORDER BY ${orderBy}
-      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `;
 
     const countRows = await this.prisma.client.$queryRaw<{ count: bigint }[]>`

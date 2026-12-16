@@ -1,6 +1,12 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   DndContext,
   closestCenter,
@@ -781,6 +787,86 @@ const restoreIcon = (
   </svg>
 );
 
+// Only the rows near the screen are drawn. "All" is thousands of orders with
+// ~23 cells each, and drawing every one froze the browser. Rows go in blocks:
+// a block scrolled out of sight becomes one empty spacer of the same height.
+const BLOCK_ROWS = 25;
+
+function blocksOf<T>(rows: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += BLOCK_ROWS)
+    out.push(rows.slice(i, i + BLOCK_ROWS));
+  return out;
+}
+
+function RowBlock({
+  as: Tag,
+  count,
+  rowHeight,
+  initiallyShown,
+  children,
+}: {
+  as: "tbody" | "div";
+  count: number;
+  /** Guess used until the block has been drawn once and measured. */
+  rowHeight: number;
+  initiallyShown: boolean;
+  /** A function, so a hidden block's rows are never even created. */
+  children: () => React.ReactNode;
+}) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [shown, setShown] = useState(initiallyShown);
+  const height = useRef(0);
+  useEffect(() => {
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1];
+        // Someone is typing in this block: don't take the field away.
+        if (!e.isIntersecting && el.contains(document.activeElement)) return;
+        if (!e.isIntersecting && e.boundingClientRect.height > 0)
+          height.current = e.boundingClientRect.height;
+        setShown(e.isIntersecting);
+      },
+      { root: el.closest("[data-rows-scroll]"), rootMargin: "1000px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [el]);
+
+  const spacer = { height: height.current || count * rowHeight };
+  return (
+    <Tag
+      ref={setEl as React.Ref<never>}
+      className={Tag === "div" ? "flex flex-col gap-2.5" : undefined}
+    >
+      {shown ? (
+        children()
+      ) : Tag === "tbody" ? (
+        <tr aria-hidden>
+          <td colSpan={99} style={{ ...spacer, padding: 0 }} />
+        </tr>
+      ) : (
+        <div aria-hidden style={spacer} />
+      )}
+    </Tag>
+  );
+}
+
+// Tailwind's `md`. Phones get cards and everything else the table: only one of
+// the two is drawn, not both with one hidden by CSS.
+const DESKTOP = "(min-width: 768px)";
+const useIsDesktop = () =>
+  useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(DESKTOP);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(DESKTOP).matches,
+    () => true,
+  );
+
 export function OrderManagerTable({
   orders,
   total,
@@ -828,6 +914,8 @@ export function OrderManagerTable({
 }) {
   const { data: statusConfigs } = useOrderStatusConfigs();
   const statusByKey = new Map((statusConfigs ?? []).map((s) => [s.status, s]));
+  const isDesktop = useIsDesktop();
+  const blocks = blocksOf(orders);
 
   const page = filters.page ?? 1;
   const pageSize = filters.pageSize ?? 20;
@@ -878,181 +966,219 @@ export function OrderManagerTable({
           on a 390px screen that is not a table you scroll, it is one you
           cannot read, since the pinned first column eats a third of the width
           and every figure worth seeing is off to the right. */}
-      <div className="flex flex-col gap-2.5 p-2.5 md:hidden">
-        {isLoading && (
-          <p className="p-4 text-center text-sm text-muted">Loading…</p>
-        )}
-        {!isLoading && orders.length === 0 && (
-          <p className="p-4 text-center text-sm text-muted">
-            No orders match these filters.
-          </p>
-        )}
-        {orders.map((o) => {
-          const cfg = statusByKey.get(o.status);
-          return (
-            <MobileRecordCard
-              key={o.id}
-              onClick={() => onView(o)}
-              title={
-                o.isExchange ? `${o.orderNumber} · Exchange` : o.orderNumber
-              }
-              subtitle={o.recipientName ?? "—"}
-              badge={
-                <span
-                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white"
-                  style={{ background: cfg?.color ?? "#9ca3af" }}
-                >
-                  {cfg?.labelEn ?? o.status}
-                </span>
-              }
-              fields={[
-                {
-                  label: "Total",
-                  value: `৳${Number(o.totalAmount).toLocaleString()}`,
-                },
-                {
-                  label: "Date",
-                  value: new Date(o.createdAt).toLocaleDateString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                  }),
-                },
-                { label: "Items", value: o.items.length },
-                {
-                  label: "Origin",
-                  value:
-                    ORDER_CHANNEL_LABELS[o.origin as OrderChannel] ?? o.origin,
-                },
-                { label: "Payment", value: o.paymentProvider ?? "—" },
-                { label: "District", value: o.district ?? "—" },
-                { label: "Courier", value: o.courierStatus ?? "" },
-                { label: "Assigned", value: o.assignedAdminName ?? "" },
-              ]}
-              actions={
-                o.shippingPhone ? (
-                  <a
-                    href={`tel:${o.shippingPhone}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border px-3 text-xs font-semibold text-text"
-                  >
-                    <Icon name="call" size={14} /> {o.shippingPhone}
-                  </a>
-                ) : null
-              }
-            />
-          );
-        })}
-      </div>
-
-      <div className="hidden md:block">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleColumnDragEnd}
-        >
-          <div className="overflow-auto" style={{ maxHeight: "62vh" }}>
-            <table
-              className="border-separate border-spacing-0"
-              style={{ minWidth: 1600, width: "100%" }}
+      {!isDesktop && (
+        <div className="flex flex-col gap-2.5 p-2.5">
+          {isLoading && (
+            <p className="p-4 text-center text-sm text-muted">Loading…</p>
+          )}
+          {!isLoading && orders.length === 0 && (
+            <p className="p-4 text-center text-sm text-muted">
+              No orders match these filters.
+            </p>
+          )}
+          {blocks.map((block, b) => (
+            <RowBlock
+              key={b}
+              as="div"
+              count={block.length}
+              rowHeight={190}
+              initiallyShown={b === 0}
             >
-              <thead>
-                <tr>
-                  <SortableContext
-                    items={draggableKeys}
-                    strategy={horizontalListSortingStrategy}
-                  >
-                    {columnOrder.map((key) => {
-                      const col = ORDER_COLUMNS.find((c) => c.key === key)!;
-                      const optional = "optional" in col && col.optional;
-                      if (optional && !columns.has(key as OptionalColumn))
-                        return null;
-                      const pinned = "pinned" in col && col.pinned;
-                      const minWidth =
-                        "minWidth" in col ? col.minWidth : undefined;
-                      if (pinned) {
-                        return (
-                          <TH
-                            key={key}
-                            sticky={key === "select" ? 1 : 2}
-                            style={minWidth ? { minWidth } : undefined}
-                          >
-                            {key === "select" ? (
-                              <input
-                                type="checkbox"
-                                checked={
-                                  orders.length > 0 &&
-                                  selected.size === orders.length
-                                }
-                                onChange={onToggleAll}
-                                className="h-[15px] w-[15px]"
-                                style={{ accentColor: GREEN }}
-                              />
-                            ) : (
-                              col.label
-                            )}
-                          </TH>
-                        );
+              {() =>
+                block.map((o) => {
+                  const cfg = statusByKey.get(o.status);
+                  return (
+                    <MobileRecordCard
+                      key={o.id}
+                      onClick={() => onView(o)}
+                      title={
+                        o.isExchange
+                          ? `${o.orderNumber} · Exchange`
+                          : o.orderNumber
                       }
-                      return (
-                        <SortableTH
-                          key={key}
-                          id={key}
-                          label={col.label}
-                          style={minWidth ? { minWidth } : undefined}
+                      subtitle={o.recipientName ?? "—"}
+                      badge={
+                        <span
+                          className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white"
+                          style={{ background: cfg?.color ?? "#9ca3af" }}
+                        >
+                          {cfg?.labelEn ?? o.status}
+                        </span>
+                      }
+                      fields={[
+                        {
+                          label: "Total",
+                          value: `৳${Number(o.totalAmount).toLocaleString()}`,
+                        },
+                        {
+                          label: "Date",
+                          value: new Date(o.createdAt).toLocaleDateString(
+                            "en-GB",
+                            {
+                              day: "2-digit",
+                              month: "short",
+                            },
+                          ),
+                        },
+                        { label: "Items", value: o.items.length },
+                        {
+                          label: "Origin",
+                          value:
+                            ORDER_CHANNEL_LABELS[o.origin as OrderChannel] ??
+                            o.origin,
+                        },
+                        { label: "Payment", value: o.paymentProvider ?? "—" },
+                        { label: "District", value: o.district ?? "—" },
+                        { label: "Courier", value: o.courierStatus ?? "" },
+                        { label: "Assigned", value: o.assignedAdminName ?? "" },
+                      ]}
+                      actions={
+                        o.shippingPhone ? (
+                          <a
+                            href={`tel:${o.shippingPhone}`}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border px-3 text-xs font-semibold text-text"
+                          >
+                            <Icon name="call" size={14} /> {o.shippingPhone}
+                          </a>
+                        ) : null
+                      }
+                    />
+                  );
+                })
+              }
+            </RowBlock>
+          ))}
+        </div>
+      )}
+
+      {isDesktop && (
+        <div>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleColumnDragEnd}
+          >
+            <div
+              data-rows-scroll
+              className="overflow-auto"
+              style={{ maxHeight: "62vh" }}
+            >
+              <table
+                className="border-separate border-spacing-0"
+                style={{ minWidth: 1600, width: "100%" }}
+              >
+                <thead>
+                  <tr>
+                    <SortableContext
+                      items={draggableKeys}
+                      strategy={horizontalListSortingStrategy}
+                    >
+                      {columnOrder.map((key) => {
+                        const col = ORDER_COLUMNS.find((c) => c.key === key)!;
+                        const optional = "optional" in col && col.optional;
+                        if (optional && !columns.has(key as OptionalColumn))
+                          return null;
+                        const pinned = "pinned" in col && col.pinned;
+                        const minWidth =
+                          "minWidth" in col ? col.minWidth : undefined;
+                        if (pinned) {
+                          return (
+                            <TH
+                              key={key}
+                              sticky={key === "select" ? 1 : 2}
+                              style={minWidth ? { minWidth } : undefined}
+                            >
+                              {key === "select" ? (
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    orders.length > 0 &&
+                                    selected.size === orders.length
+                                  }
+                                  onChange={onToggleAll}
+                                  className="h-[15px] w-[15px]"
+                                  style={{ accentColor: GREEN }}
+                                />
+                              ) : (
+                                col.label
+                              )}
+                            </TH>
+                          );
+                        }
+                        return (
+                          <SortableTH
+                            key={key}
+                            id={key}
+                            label={col.label}
+                            style={minWidth ? { minWidth } : undefined}
+                          />
+                        );
+                      })}
+                    </SortableContext>
+                  </tr>
+                </thead>
+                <tbody>
+                  {isLoading && (
+                    <tr>
+                      <td
+                        colSpan={colCount}
+                        className="px-3 py-8 text-center text-sm"
+                        style={{ color: FAINT }}
+                      >
+                        Loading…
+                      </td>
+                    </tr>
+                  )}
+                  {!isLoading && orders.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={colCount}
+                        className="px-3 py-8 text-center text-sm"
+                        style={{ color: FAINT }}
+                      >
+                        No orders match these filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                {blocks.map((block, b) => (
+                  <RowBlock
+                    key={b}
+                    as="tbody"
+                    count={block.length}
+                    rowHeight={82}
+                    initiallyShown={b === 0}
+                  >
+                    {() =>
+                      block.map((o) => (
+                        <OrderRow
+                          columnOrder={columnOrder}
+                          key={o.id}
+                          order={o}
+                          statusByKey={statusByKey}
+                          columns={columns}
+                          selected={selected.has(o.id)}
+                          onToggle={() => onToggle(o.id)}
+                          onView={onView}
+                          onConsign={onConsign}
+                          onCheckRisk={onCheckRisk}
+                          onDelete={onDelete}
+                          onRestore={onRestore}
+                          restoringId={restoringId}
+                          td={td}
+                          tdStyle={tdStyle}
+                          staff={staff}
+                          highlightQuery={highlightQuery}
                         />
-                      );
-                    })}
-                  </SortableContext>
-                </tr>
-              </thead>
-              <tbody>
-                {isLoading && (
-                  <tr>
-                    <td
-                      colSpan={colCount}
-                      className="px-3 py-8 text-center text-sm"
-                      style={{ color: FAINT }}
-                    >
-                      Loading…
-                    </td>
-                  </tr>
-                )}
-                {!isLoading && orders.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={colCount}
-                      className="px-3 py-8 text-center text-sm"
-                      style={{ color: FAINT }}
-                    >
-                      No orders match these filters.
-                    </td>
-                  </tr>
-                )}
-                {orders.map((o) => (
-                  <OrderRow
-                    columnOrder={columnOrder}
-                    key={o.id}
-                    order={o}
-                    statusByKey={statusByKey}
-                    columns={columns}
-                    selected={selected.has(o.id)}
-                    onToggle={() => onToggle(o.id)}
-                    onView={onView}
-                    onConsign={onConsign}
-                    onCheckRisk={onCheckRisk}
-                    onDelete={onDelete}
-                    onRestore={onRestore}
-                    restoringId={restoringId}
-                    td={td}
-                    tdStyle={tdStyle}
-                    staff={staff}
-                    highlightQuery={highlightQuery}
-                  />
+                      ))
+                    }
+                  </RowBlock>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </DndContext>
-      </div>
+              </table>
+            </div>
+          </DndContext>
+        </div>
+      )}
 
       <div
         className="flex flex-wrap items-center justify-between gap-3.5 border-t p-[13px_18px]"
@@ -1588,7 +1714,8 @@ function UtmCell({ order: o }: { order: OrderManagerRow }) {
     <div className="flex max-w-[260px] flex-col gap-0.5 text-[0.72rem] leading-snug">
       {tags.map(([k, v]) => (
         <span key={k} className="truncate" title={`utm_${k}=${v}`}>
-          <span style={{ color: FAINT }}>{k}:</span> <span className="font-semibold">{v}</span>
+          <span style={{ color: FAINT }}>{k}:</span>{" "}
+          <span className="font-semibold">{v}</span>
         </span>
       ))}
     </div>

@@ -25,8 +25,9 @@ export class CreateLeadDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) district?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) area?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) leadSource?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) subSource?: string | null;
   @ApiPropertyOptional() @IsOptional() @ValidateIf((_, v) => !!v) @Matches(DAY) leadDate?: string | null;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) interestedProduct?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) interestedProduct?: string | null;
   @ApiPropertyOptional() @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() assignedAdminId?: number | null;
   @ApiPropertyOptional({ enum: CustomerPriority })
   @IsOptional()

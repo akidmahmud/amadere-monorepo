@@ -62,6 +62,7 @@ const CARDS: Record<CardKey, { title: string; inputs: Input[] }> = {
     title: "Lead",
     inputs: [
       { key: "leadSource", label: "Lead source", type: "list", options: LEAD_SOURCES },
+      { key: "subSource", label: "Sub source", type: "text" },
       { key: "leadDate", label: "Lead date", type: "date" },
       { key: "interestedProduct", label: "Interested product", type: "text" },
       { key: "status", label: "Status", type: "select", options: opts(LEAD_STATUS_LABEL).filter((o) => o.value !== "CONVERTED") },
@@ -230,7 +231,7 @@ function CardFields({ lead, card, canEdit }: { lead: LeadDetail; card: CardKey; 
             <Field label="Last call">{lead.lastCallAt ? moment(lead.lastCallAt) : null}</Field>
           </div>
           <div className="px-2">
-            <Field label="Calls made">{lead.calls.length}</Field>
+            <Field label="Calls made">{lead.priorCalls + lead.calls.length}</Field>
           </div>
         </>
       )}

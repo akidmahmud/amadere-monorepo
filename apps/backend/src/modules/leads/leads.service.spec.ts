@@ -73,4 +73,32 @@ describe('Lead Center', () => {
     const r = await new LeadsService(prisma as never).import(Buffer.from(['01711111111', '01822222222', ''].join(String.fromCharCode(10))), true);
     expect(r).toMatchObject({ totalRows: 2, created: 2, skipped: 0 });
   });
+
+  it('imports the lead sheet: sub source, status, calls and last call; blanks become null or 0', async () => {
+    const createMany = jest.fn();
+    const prisma = {
+      client: {
+        adminUser: { findMany: jest.fn().mockResolvedValue([]) },
+        lead: { findMany: jest.fn().mockResolvedValue([]), createMany },
+        customer: { findMany: jest.fn().mockResolvedValue([]) },
+      },
+    };
+    const csv = [
+      'Name,Phone,Lead source,Sub source,Status,Last call,Calls',
+      'A,8801711111111,Call,Inbound Call + Missed Call,Missed call,2026-08-17,4',
+      'B,8801822222222,WhatsApp,,Lapsed customer,,',
+      'C,8801933333333,,,Regular,,',
+    ].join(String.fromCharCode(10));
+    const r = await new LeadsService(prisma as never).import(Buffer.from(csv), false);
+    const rows = createMany.mock.calls[0][0].data;
+    expect(rows[0]).toMatchObject({ subSource: 'Inbound Call + Missed Call', status: 'MISSED_CALL', priorCalls: 4, lastCallAt: expect.any(Date) });
+    expect(rows[1]).toMatchObject({ subSource: null, status: 'LAPSED', priorCalls: 0, lastCallAt: null });
+    expect(rows[2]).toMatchObject({ status: 'NEW', priorCalls: 0 });
+    expect(r.warnings).toHaveLength(1);
+  });
+
+  it('an imported lead becomes Contacted once someone answers, not on a missed try', () => {
+    expect(statusAfterCall('NOT_REACHED', 'NO_ANSWER').status).toBe('NOT_REACHED');
+    expect(statusAfterCall('LAPSED', 'ANSWERED_REGULAR_BUYER').status).toBe('CONTACTED');
+  });
 });

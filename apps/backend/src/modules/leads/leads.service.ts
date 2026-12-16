@@ -66,8 +66,12 @@ export function statusAfterCall(
       return { status: 'INTERESTED' };
     case 'ANSWERED_CALL_BACK':
       return { status: 'FOLLOW_UP' };
-    default:
+    case 'NO_ANSWER':
+    case 'BUSY':
+    case 'NUMBER_OFF':
       return { status: current === 'NEW' ? 'CONTACTED' : current };
+    default:
+      return { status: ['NEW', 'MISSED_CALL', 'NOT_REACHED', 'LAPSED'].includes(current) ? 'CONTACTED' : current };
   }
 }
 
@@ -86,6 +90,14 @@ const CUSTOMER_OUTCOME: Record<LeadCallOutcome, CallOutcome> = {
   WRONG_NUMBER: 'WRONG_NUMBER',
 };
 
+// Status column of the lead sheet → status. "Converted" is left out: only a real
+// order converts a lead.
+const LEAD_STATUSES: Record<string, LeadStatus> = {
+  new: 'NEW', contacted: 'CONTACTED', interested: 'INTERESTED', followup: 'FOLLOW_UP',
+  lost: 'LOST', donotcall: 'DNC', dnc: 'DNC',
+  missedcall: 'MISSED_CALL', notreached: 'NOT_REACHED', lapsedcustomer: 'LAPSED', lapsed: 'LAPSED',
+};
+
 // Lead sheet headers (lower-cased, letters only) → field.
 const LEAD_HEADERS: Record<string, string> = {
   name: 'name', customername: 'name',
@@ -95,10 +107,11 @@ const LEAD_HEADERS: Record<string, string> = {
   email: 'email',
   assignto: 'assignTo', assignedto: 'assignTo',
   interestedproduct: 'interestedProduct', product: 'interestedProduct',
-  leadsource: 'leadSource', source: 'leadSource',
+  leadsource: 'leadSource', source: 'leadSource', subsource: 'subSource',
+  status: 'status', calls: 'calls',
   leaddate: 'leadDate', date: 'leadDate',
   priority: 'priority',
-  calldate: 'callDate', lastcalldate: 'callDate',
+  calldate: 'callDate', lastcalldate: 'callDate', lastcall: 'callDate',
   nextcalldate: 'nextCallDate', nextcall: 'nextCallDate', nextcalltarget: 'nextCallDate',
   customerfeedback: 'customerFeedback', feedback: 'customerFeedback',
   agentfeedback: 'agentFeedback', amaderfeedback: 'agentFeedback',
@@ -123,7 +136,7 @@ export class LeadsService {
 
   private toListItem(l: Prisma.LeadGetPayload<{ include: typeof LIST_INCLUDE }>) {
     const { assignedAdmin, _count, ...rest } = l;
-    return { ...rest, assignedAdminName: fullName(assignedAdmin), callCount: _count.calls };
+    return { ...rest, assignedAdminName: fullName(assignedAdmin), callCount: rest.priorCalls + _count.calls };
   }
 
   async list(q: LeadQueryDto) {
@@ -305,6 +318,7 @@ export class LeadsService {
       dryRun, totalRows: body.length, created: 0, updated: 0, unchanged: 0, skipped: 0, skippedRows: [], warnings: [],
     };
     const unknownStaff = new Map<string, number>();
+    const unknownStatus = new Map<string, number>();
     const rows: Prisma.LeadCreateManyInput[] = [];
     const seen = new Set<string>();
     const phones = body.map(({ cells }) => normalizeImportPhone(cellText(cells[columns.indexOf('phone')])));
@@ -340,6 +354,10 @@ export class LeadsService {
       if (assignTo && !assignedAdminId) unknownStaff.set(assignTo, (unknownStaff.get(assignTo) ?? 0) + 1);
       const priority = text('priority')?.toUpperCase();
       const callDate = toDate(get('callDate'));
+      const statusText = text('status');
+      const status = LEAD_STATUSES[statusText?.toLowerCase().replace(/[^a-z]/g, '') ?? ''];
+      if (statusText && !status) unknownStatus.set(statusText, (unknownStatus.get(statusText) ?? 0) + 1);
+      const calls = Math.trunc(Number(text('calls')));
       rows.push({
         phone,
         name: text('name') ?? null,
@@ -348,11 +366,13 @@ export class LeadsService {
         district: text('district') ?? null,
         area: text('area') ?? null,
         leadSource: text('leadSource') ?? null,
+        subSource: text('subSource') ?? null,
+        priorCalls: calls > 0 && calls < 10_000 ? calls : 0,
         leadDate: toDate(get('leadDate')) ?? null,
         interestedProduct: text('interestedProduct') ?? null,
         assignedAdminId: assignedAdminId ?? null,
         priority: priority && priority in CustomerPriority ? (priority as CustomerPriority) : null,
-        status: callDate ? 'CONTACTED' : 'NEW',
+        status: status ?? (callDate ? 'CONTACTED' : 'NEW'),
         lastCallAt: callDate ?? null,
         nextCallDate: toDate(get('nextCallDate')) ?? null,
         customerFeedback: text('customerFeedback') ?? null,
@@ -360,9 +380,10 @@ export class LeadsService {
       });
     });
     result.created = rows.length;
-    result.warnings = [...unknownStaff].map(
-      ([name, n]) => `Assign to "${name}" (${n} rows): no staff account with that name, left unassigned.`,
-    );
+    result.warnings = [
+      ...[...unknownStaff].map(([name, n]) => `Assign to "${name}" (${n} rows): no staff account with that name, left unassigned.`),
+      ...[...unknownStatus].map(([s, n]) => `Status "${s}" (${n} rows): not a lead status, set from the last call instead.`),
+    ];
     if (!dryRun && rows.length) await this.prisma.client.lead.createMany({ data: rows });
     return result;
   }

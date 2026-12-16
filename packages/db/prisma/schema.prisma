@@ -4360,6 +4360,12 @@ enum LeadStatus {
   CONVERTED
   LOST
   DNC
+  /// They called us and nobody answered.
+  MISSED_CALL
+  /// We called: no answer, busy or off.
+  NOT_REACHED
+  /// Bought before, long ago.
+  LAPSED
 }
 
 enum LeadCallOutcome {
@@ -4388,6 +4394,10 @@ model Lead {
   area                String?
   /// Where they came from: Inbound call, WhatsApp, Facebook...
   leadSource          String?           @map("lead_source")
+  /// Detailed sources joined with +: "Contact + Lead Sheet".
+  subSource           String?           @map("sub_source")
+  /// Calls made before the lead was imported (the sheet's Calls column).
+  priorCalls          Int               @default(0) @map("prior_calls")
   leadDate            DateTime?         @map("lead_date") @db.Date
   interestedProduct   String?           @map("interested_product")
   assignedAdminId     Int?              @map("assigned_admin_id")

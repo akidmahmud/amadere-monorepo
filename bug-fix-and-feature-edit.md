@@ -4146,3 +4146,13 @@ Sales tab now has a "Date-wise breakdown" table under the store table: one row p
 ## 2026-12-03 — Recovery: writing a reason auto-assigns the cart
 - `recovery.service.ts` `updateReason(id, reason, adminId)`: saving a non-empty reason assigns the cart to the admin who wrote it, replacing any previous assignee (last writer wins).
 - `admin-recovery.controller.ts` `PATCH :id/reason` passes `@CurrentAdmin()` id. No admin change needed (the hook already refetches the list).
+
+## 2026-12-17 — Lead Center: columns of the team's lead sheet
+- New **Sub source** column (table, editable in the lead modal) and statuses **Missed call, Not reached, Lapsed customer**. Migration `20261217120000_lead_sheet_columns` (`leads.sub_source`, `leads.prior_calls` default 0, 3 enum values).
+- Import now reads Sub source, Status, Last call and Calls (the last three were silently ignored). Blank cells become null / 0; an unknown status is reported as a warning. The sheet's Calls count is added to the calls logged in the admin.
+- An answered call moves the three new statuses to Contacted; an unanswered one leaves them.
+- Interested product limit on edit raised 200 → 500 (the sheet has up to 264 characters).
+
+## 2026-12-17 — Order Manager: "All dates" + "All" per page froze the browser
+- **Browser** (`OrderManagerTable.tsx`): every order was drawn twice (table row + hidden phone card). Now only the rows near the screen are drawn, in blocks of 25; off-screen blocks are spacers. Phones draw cards only, desktop the table only. Select-all, totals and bulk actions still cover every order. Also applies to Deleted Orders.
+- **Server** (`order-manager.service.ts` `list`): the query now picks the page's order ids first, then reads products/weight/thumbnail for those only. Local, 3,401 orders: 20-row page 643 → 24 ms, "All" 883 → 536 ms; same rows as before in 7 filter combinations.

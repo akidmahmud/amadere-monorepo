@@ -3,7 +3,7 @@ import { proxyFetch } from "@/lib/api/proxy-client";
 
 // Typed here (not from the generated schema): mirrors the backend's leads
 // module (apps/backend/src/modules/leads).
-export type LeadStatus = "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "CONVERTED" | "LOST" | "DNC";
+export type LeadStatus = "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "CONVERTED" | "LOST" | "DNC" | "MISSED_CALL" | "NOT_REACHED" | "LAPSED";
 export type LeadCallOutcome =
   | "ANSWERED_INTERESTED"
   | "ANSWERED_CALL_BACK"
@@ -26,6 +26,9 @@ export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
   CONVERTED: "Converted",
   LOST: "Lost",
   DNC: "Do not call",
+  MISSED_CALL: "Missed call",
+  NOT_REACHED: "Not reached",
+  LAPSED: "Lapsed customer",
 };
 export const LEAD_OUTCOME_LABEL: Record<LeadCallOutcome, string> = {
   ANSWERED_INTERESTED: "Answered - interested",
@@ -53,6 +56,7 @@ export interface Lead {
   district: string | null;
   area: string | null;
   leadSource: string | null;
+  subSource: string | null;
   leadDate: string | null;
   interestedProduct: string | null;
   assignedAdminId: number | null;
@@ -67,6 +71,8 @@ export interface Lead {
   familyDetails: string | null;
   purchaseReason: string | null;
   createdAt: string;
+  /** Calls made before the import, from the lead sheet. */
+  priorCalls: number;
   callCount?: number;
 }
 export interface LeadCall {
@@ -77,7 +83,7 @@ export interface LeadCall {
   createdAt: string;
 }
 export type LeadDetail = Lead & { calls: LeadCall[] };
-export type LeadInput = Partial<Omit<Lead, "id" | "assignedAdminName" | "createdAt" | "callCount" | "lastCallAt">>;
+export type LeadInput = Partial<Omit<Lead, "id" | "assignedAdminName" | "createdAt" | "callCount" | "priorCalls" | "lastCallAt">>;
 
 export interface LeadFilters {
   q?: string;
