@@ -8,6 +8,7 @@ import { proxyFetch } from "@/lib/api/proxy-client";
 
 export interface CartSnapshotItem {
   productId: number;
+  variantId?: number | null;
   name: string;
   slug: string;
   quantity: number;
@@ -125,6 +126,15 @@ export interface CreateOrderInput {
   landmark?: string;
   alternativePhone?: string;
   email?: string;
+  /** The cart as confirmed on screen, possibly edited. */
+  items: {
+    productId: number;
+    variantId?: number;
+    quantity: number;
+    unitPrice: number;
+  }[];
+  /** Delivery the customer pays; 0 = free. Part of the total in their SMS. */
+  shippingAmount: number;
 }
 
 interface Paginated<T> {

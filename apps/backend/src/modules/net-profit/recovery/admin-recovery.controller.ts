@@ -27,7 +27,7 @@ import { RequirePermission } from '../../../common/auth/permission.decorator';
 import { CurrentAdmin } from '../../../common/auth/current-admin.decorator';
 import { AuditLogInterceptor } from '../../../common/audit-log/audit-log.interceptor';
 import { WidePaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { CheckoutAddressDto } from '../../orders/dto/checkout-address.dto';
+import { CreateRecoveryOrderDto } from './dto/create-recovery-order.dto';
 import { CancelIncompleteOrderDto } from './dto/cancel-incomplete-order.dto';
 import { AssignCartDto, UpdateCartReasonDto } from './dto/update-cart-reason.dto';
 import { RecoveryEmailOverrideDto } from './dto/recovery-email-override.dto';
@@ -242,7 +242,7 @@ export class AdminRecoveryController {
 
   @Post(':id/create-order')
   @RequirePermission('net_profit_recovery.manage')
-  createOrder(@Param('id', ParseIntPipe) id: number, @Body() dto: CheckoutAddressDto) {
+  createOrder(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateRecoveryOrderDto) {
     return this.recovery.createOrderFromIncomplete(id, dto);
   }
 

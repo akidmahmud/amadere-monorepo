@@ -13,8 +13,8 @@ import { CART_UPDATED_EVENT } from '../../cart/cart.events';
 import type { CartIdentity } from '../../cart/cart.service';
 import type { CartUpdatedEvent } from '../../cart/cart.events';
 import { ORDER_CREATED_EVENT } from '../../orders/orders.events';
+import type { CreateRecoveryOrderDto } from './dto/create-recovery-order.dto';
 import type { OrderCreatedEvent } from '../../orders/orders.events';
-import { CheckoutAddressDto } from '../../orders/dto/checkout-address.dto';
 import { toOrderAddressCreate } from '../../orders/order-address.util';
 import { ConfigService } from '@nestjs/config';
 import { SettingsService } from '../../settings/settings.service';
@@ -1076,83 +1076,54 @@ export class RecoveryService {
   }
 
   // Admin "create real order from this abandoned cart" (Recovery/Cart
-  // Abandonment parity) — recreates a real order from the stored cart
-  // snapshot using each product's *current* price (the snapshot's price is
-  // historical, matching the plugin's own simplicity here: no coupon/
-  // discount replay, no fraud/blocker/OTP gates — this is a staff action on
-  // behalf of a customer who already tried to buy, not a live checkout).
-  /** JSON-sourced money, or null when it is not a usable number. */
-  private parseDecimal(raw: unknown): Prisma.Decimal | null {
-    if (typeof raw !== 'string' && typeof raw !== 'number') return null;
-    try {
-      const d = new Prisma.Decimal(raw);
-      return d.isFinite() && d.greaterThanOrEqualTo(0) ? d : null;
-    } catch {
-      return null;
-    }
-  }
-
-  async createOrderFromIncomplete(id: number, dto: CheckoutAddressDto): Promise<{ orderId: number; orderNumber: string }> {
+  // Abandonment parity) — no coupon/discount replay, no fraud/blocker/OTP
+  // gates: this is a staff action on behalf of a customer who already tried to
+  // buy, not a live checkout.
+  async createOrderFromIncomplete(id: number, dto: CreateRecoveryOrderDto): Promise<{ orderId: number; orderNumber: string }> {
     const incomplete = await this.prisma.client.incompleteOrder.findUniqueOrThrow({ where: { id } });
-    if (incomplete.recovered) throw new Error('This cart has already been recovered');
+    if (incomplete.recovered) throw new BadRequestException('This cart has already been recovered');
 
     const snapshot = (incomplete.cart as unknown as CartSnapshotItem[]) ?? [];
-    if (snapshot.length === 0) throw new Error('This cart has no items to recreate');
-
-    const productIds = snapshot.map((i) => i.productId);
     const products = await this.prisma.client.product.findMany({
-      where: { id: { in: productIds } },
-      // Variants carry their own price: a `hasVariants` product has NULL
-      // price/salePrice on the Product row itself (see the schema note), so
-      // pricing from Product alone yields zero for every such item.
-      include: { variants: { select: { id: true, price: true, salePrice: true, sku: true } } },
+      where: { id: { in: dto.items.map((i) => i.productId) } },
+      include: {
+        translations: { where: { locale: 'EN' }, take: 1 },
+        variants: { select: { id: true, sku: true } },
+      },
     });
     const productById = new Map(products.map((p) => [p.id, p]));
 
-    const items = snapshot.map((i) => {
+    // The lines as staff confirmed them, at the price on their screen: it
+    // starts as what the shopper was being charged and may have been edited.
+    const items = dto.items.map((i) => {
       const product = productById.get(i.productId);
-      const variant = i.variantId
-        ? product?.variants.find((v) => v.id === i.variantId)
-        : undefined;
-
-      // The SNAPSHOT price wins. It is what the shopper was actually being
-      // charged when they walked away, which is the whole point of recreating
-      // their cart — and it is the only source that is right for a variant
-      // product, whose Product row holds no price at all.
-      //
-      // This was the bug: pricing came from `p.salePrice ?? p.price ?? 0`, so
-      // every variant product came back as 0 taka in Order Manager. The
-      // intended `?? snapshot.unitPrice` fallback never fired either, because
-      // the map DID hold that product id — with a value of zero.
-      //
-      // Parsed rather than trusted blindly (it is JSON), and 0 is a legitimate
-      // value (a free ebook), so only a genuinely unparseable price falls
-      // through to the live one.
-      const snapshotPrice = this.parseDecimal(i.unitPrice);
-      const unitPrice =
-        snapshotPrice ??
-        variant?.salePrice ??
-        variant?.price ??
-        product?.salePrice ??
-        product?.price ??
-        new Prisma.Decimal(0);
-
+      if (!product) throw new BadRequestException(`Product #${i.productId} not found`);
+      const variant = i.variantId ? product.variants.find((v) => v.id === i.variantId) : undefined;
+      if (i.variantId && !variant)
+        throw new BadRequestException(`Variant #${i.variantId} does not belong to product #${i.productId}`);
+      const fromCart = snapshot.find(
+        (s) => s.productId === i.productId && (s.variantId ?? null) === (i.variantId ?? null),
+      );
       return {
         productId: i.productId,
         variantId: variant?.id ?? null,
         quantity: i.quantity,
-        unitPrice,
-        name: i.name,
+        unitPrice: new Prisma.Decimal(i.unitPrice),
+        name: fromCart?.name ?? product.translations[0]?.name ?? product.slug,
         // Snapshotted like checkout does: the courier booking describes the
         // parcel by SKU, and without one it fell back to the long product
         // names and Steadfast refused it (over 255 characters).
-        sku: variant?.sku ?? product?.sku ?? null,
-        // Reused from the same load, so a staff-recreated digital order still
-        // snapshots DIGITAL and doesn't land in the courier dispatch queue.
-        productType: product?.productType ?? 'PHYSICAL',
+        sku: variant?.sku ?? product.sku ?? null,
+        // So a staff-recreated digital order still snapshots DIGITAL and
+        // doesn't land in the courier dispatch queue.
+        productType: product.productType,
       };
     });
     const subTotal = items.reduce((sum, i) => sum.plus(i.unitPrice.times(i.quantity)), new Prisma.Decimal(0));
+    // The order SMS quotes totalAmount as soon as the order exists, so delivery
+    // has to be in it from the start, not added to the order afterwards.
+    const shippingAmount = new Prisma.Decimal(dto.shippingAmount);
+    const totalAmount = subTotal.plus(shippingAmount);
 
     const order = await this.prisma.client.order.create({
       data: {
@@ -1182,7 +1153,8 @@ export class RecoveryService {
         referrerUrl: incomplete.referrerUrl,
         referrerDomain: incomplete.referrerDomain,
         subTotal,
-        totalAmount: subTotal,
+        shippingAmount,
+        totalAmount,
         // Private (staff) note: the customer note is printed for the courier
         // and sent to Steadfast, and this is internal.
         staffNote: 'Recreated from an abandoned cart by staff.',
@@ -1204,7 +1176,7 @@ export class RecoveryService {
           ],
         },
         statusHistory: { create: { status: 'PENDING', note: 'Order recreated from abandoned cart' } },
-        payments: { create: { provider: 'COD', status: 'PENDING', amount: subTotal } },
+        payments: { create: { provider: 'COD', status: 'PENDING', amount: totalAmount } },
       },
     });
 

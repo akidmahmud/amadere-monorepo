@@ -4156,3 +4156,9 @@ Sales tab now has a "Date-wise breakdown" table under the store table: one row p
 ## 2026-12-17 — Order Manager: "All dates" + "All" per page froze the browser
 - **Browser** (`OrderManagerTable.tsx`): every order was drawn twice (table row + hidden phone card). Now only the rows near the screen are drawn, in blocks of 25; off-screen blocks are spacers. Phones draw cards only, desktop the table only. Select-all, totals and bulk actions still cover every order. Also applies to Deleted Orders.
 - **Server** (`order-manager.service.ts` `list`): the query now picks the page's order ids first, then reads products/weight/thumbnail for those only. Local, 3,401 orders: 20-row page 643 → 24 ms, "All" 883 → 536 ms; same rows as before in 7 filter combinations.
+
+## 2026-12-17 — Recovery: order SMS left out the delivery charge
+- **Cause:** "Create order" made the order with the product total only and the SMS went out at once; delivery was added afterwards.
+- **Create order form** (`net-profit/recovery/page.tsx`): the cart is editable (quantity, price, remove, add a product); delivery charge is filled from Shipping Rules and can be changed; shows Products / Delivery / Total. The order is created only by the **Confirm** button (Enter in a field no longer submits).
+- **Server** (`recovery.service.ts`, new `create-recovery-order.dto.ts`): takes the edited lines and a required delivery charge (0 = free). Order total, COD amount and the SMS amount all include delivery.
+- Test: `recovery.create-order.spec.ts` (4 × 700 + 125 → SMS says 2925).

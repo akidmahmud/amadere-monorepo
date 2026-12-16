@@ -53,6 +53,8 @@ import {
   type DelayUnit,
 } from "@/hooks/useCartCampaigns";
 import { resolveDateRange } from "@/lib/date-range";
+import { useProductSearch } from "@/hooks/useProducts";
+import { useCheckoutShippingQuote } from "@/hooks/useShippingRules";
 import { CanExport } from "@/components/CanExport";
 
 const GREEN = "#2e7d43";
@@ -162,6 +164,140 @@ function ScreenOptionsModal({
   );
 }
 
+interface CartLine {
+  productId: number;
+  variantId?: number;
+  name: string;
+  quantity: string;
+  unitPrice: string;
+}
+
+const taka = (n: number) =>
+  `৳${n.toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
+
+/** The cart, editable: quantity, price, remove a line, add a product. */
+function CartEditor({
+  lines,
+  onChange,
+}: {
+  lines: CartLine[];
+  onChange: (next: CartLine[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const { data: results, isFetching } = useProductSearch(query);
+  const input =
+    "h-9 rounded-sm border border-border bg-surface px-2 text-sm text-text outline-none focus:border-brand-500";
+  const set = (i: number, patch: Partial<CartLine>) =>
+    onChange(lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
+
+  const options = (results ?? []).flatMap((p) =>
+    p.hasVariants
+      ? p.variants.map((v) => ({
+          productId: p.id,
+          variantId: v.id as number | undefined,
+          name: `${p.name} — ${v.sku ?? `Variant #${v.id}`}`,
+          price: v.salePrice ?? v.price,
+          out: p.trackInventory && !p.allowBackorder && v.stock - v.reservedStock < 1,
+        }))
+      : [
+          {
+            productId: p.id,
+            variantId: undefined as number | undefined,
+            name: p.name,
+            price: p.salePrice ?? p.price,
+            out: p.trackInventory && !p.allowBackorder && p.stock - p.reservedStock < 1,
+          },
+        ],
+  );
+
+  function add(o: (typeof options)[number]) {
+    const at = lines.findIndex(
+      (l) => l.productId === o.productId && l.variantId === o.variantId,
+    );
+    if (at >= 0) set(at, { quantity: String((Number(lines[at].quantity) || 0) + 1) });
+    else
+      onChange([
+        ...lines,
+        { productId: o.productId, variantId: o.variantId, name: o.name, quantity: "1", unitPrice: String(o.price ?? "") },
+      ]);
+    setQuery("");
+  }
+
+  return (
+    <div className="col-span-2 flex flex-col gap-2 rounded-inner bg-surface-2 p-3">
+      <p className="text-xs font-semibold text-secondary">Cart</p>
+      {lines.map((l, i) => (
+        <div key={`${l.productId}-${l.variantId ?? 0}`} className="flex flex-wrap items-center gap-2">
+          <span className="min-w-[160px] flex-1 text-xs text-text">{l.name}</span>
+          <input
+            type="number"
+            min={1}
+            step={1}
+            required
+            aria-label={`Quantity of ${l.name}`}
+            value={l.quantity}
+            onChange={(e) => set(i, { quantity: e.target.value })}
+            className={`w-16 ${input}`}
+          />
+          <span className="text-xs text-muted">× ৳</span>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            required
+            aria-label={`Price of ${l.name}`}
+            value={l.unitPrice}
+            onChange={(e) => set(i, { unitPrice: e.target.value })}
+            className={`w-24 ${input}`}
+          />
+          <button
+            type="button"
+            aria-label={`Remove ${l.name}`}
+            title="Remove"
+            onClick={() => onChange(lines.filter((_, n) => n !== i))}
+            className="grid h-9 w-9 place-items-center rounded-sm text-danger hover:bg-surface"
+          >
+            <Icon name="close" size={17} />
+          </button>
+        </div>
+      ))}
+      {lines.length === 0 && (
+        <p className="text-xs text-danger">The cart is empty. Add a product below.</p>
+      )}
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Add a product: search by name or SKU"
+        aria-label="Add a product"
+        className={`w-full ${input}`}
+      />
+      {query.trim() && (
+        <div className="flex max-h-48 flex-col overflow-y-auto rounded-sm border border-border bg-surface">
+          {options.map((o) => (
+            <button
+              key={`${o.productId}-${o.variantId ?? 0}`}
+              type="button"
+              disabled={o.out}
+              onClick={() => add(o)}
+              className="flex items-center justify-between gap-3 px-3 py-2 text-left text-xs text-text hover:bg-surface-2 disabled:opacity-50"
+            >
+              <span>{o.name}</span>
+              <span className="whitespace-nowrap font-semibold">
+                {o.out ? "Out of stock" : `৳${o.price ?? 0}`}
+              </span>
+            </button>
+          ))}
+          {options.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted">
+              {isFetching ? "Searching…" : "No products found"}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CreateOrderModal({
   row,
   onClose,
@@ -174,7 +310,7 @@ function CreateOrderModal({
 }) {
   const createOrder = useCreateOrderFromIncomplete();
   const captured = (row.address ?? {}) as Record<string, string | undefined>;
-  const [form, setForm] = useState<CreateOrderInput>({
+  const [form, setForm] = useState<Omit<CreateOrderInput, "items" | "shippingAmount">>({
     recipientName: row.name ?? "",
     phone: row.phone ?? "",
     addressLine: captured.addressLine ?? "",
@@ -184,6 +320,35 @@ function CreateOrderModal({
     alternativePhone: captured.alternativePhone ?? "",
     email: row.email ?? "",
   });
+  const [lines, setLines] = useState<CartLine[]>(() =>
+    row.cart.map((i) => ({
+      productId: i.productId,
+      variantId: i.variantId ?? undefined,
+      name: i.name,
+      quantity: String(i.quantity),
+      unitPrice: String(i.unitPrice),
+    })),
+  );
+  // Filled from Shipping Rules like checkout, until staff type their own.
+  const [typedShipping, setTypedShipping] = useState<string | null>(null);
+  const quote = useCheckoutShippingQuote(
+    {
+      district: form.district || null,
+      items: lines.map((l) => ({
+        productId: l.productId,
+        variantId: l.variantId,
+        quantity: Math.max(1, Math.trunc(Number(l.quantity)) || 1),
+      })),
+    },
+    Boolean(form.district) && lines.length > 0,
+  );
+  const shipping =
+    typedShipping ?? (quote.data ? String(quote.data.amount) : "");
+  const subtotal = lines.reduce(
+    (sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0),
+    0,
+  );
+  const total = subtotal + (Number(shipping) || 0);
   const field =
     "h-10 rounded-sm border border-border bg-surface px-3 text-sm text-text outline-none focus:border-brand-500";
 
@@ -194,17 +359,6 @@ function CreateOrderModal({
       title="Create order from abandoned cart"
       tone="dark"
     >
-      <div className="mb-4 flex flex-col gap-1.5 rounded-inner bg-surface-2 p-3">
-        <p className="text-xs font-semibold text-secondary">Cart contents</p>
-        {row.cart.map((item) => (
-          <p key={item.productId} className="text-xs text-text">
-            {item.quantity} × {item.name} — ৳{item.unitPrice}
-          </p>
-        ))}
-        <p className="text-xs font-semibold text-text">
-          Subtotal: ৳{Number(row.subtotal).toLocaleString()}
-        </p>
-      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -220,6 +374,13 @@ function CreateOrderModal({
               landmark: blank(form.landmark),
               alternativePhone: blank(form.alternativePhone),
               email: blank(form.email),
+              items: lines.map((l) => ({
+                productId: l.productId,
+                variantId: l.variantId,
+                quantity: Number(l.quantity),
+                unitPrice: Number(l.unitPrice),
+              })),
+              shippingAmount: Number(shipping),
             },
             {
               onSuccess: (r) => {
@@ -241,8 +402,15 @@ function CreateOrderModal({
             },
           );
         }}
+        // Enter in a field (picking a thana, say) would submit the form: the
+        // order and its SMS must wait for the Confirm button itself.
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement)
+            e.preventDefault();
+        }}
         className="grid grid-cols-2 gap-3"
       >
+        <CartEditor lines={lines} onChange={setLines} />
         <input
           placeholder="Your Full Name *"
           required
@@ -319,6 +487,45 @@ function CreateOrderModal({
           onChange={(e) => setForm({ ...form, email: e.target.value })}
           className={field}
         />
+        <div className="col-span-2 flex flex-col gap-2 rounded-inner border border-border p-3 text-sm text-text">
+          <div className="flex items-center justify-between">
+            <span className="text-secondary">Products</span>
+            <span>{taka(subtotal)}</span>
+          </div>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-secondary">
+              Delivery charge (0 if free)
+              {typedShipping === null && (
+                <span className="block text-xs text-muted">
+                  {!form.district
+                    ? "Pick a district to fill this in"
+                    : quote.isFetching
+                      ? "Calculating…"
+                      : quote.isError
+                        ? "Couldn't calculate it, please type it"
+                        : "From Shipping Rules, change it if needed"}
+                </span>
+              )}
+            </span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              required
+              value={shipping}
+              onChange={(e) => setTypedShipping(e.target.value)}
+              className={`w-28 text-right ${field}`}
+            />
+          </label>
+          <div className="flex items-center justify-between border-t border-border pt-2 font-bold">
+            <span>Total the customer pays</span>
+            <span>{taka(total)}</span>
+          </div>
+          <p className="text-xs text-muted">
+            Nothing is created or sent until you press Confirm. The customer
+            then gets the order SMS with this total.
+          </p>
+        </div>
         {createOrder.isError && (
           <p className="col-span-2 text-xs text-danger">
             {createOrder.error instanceof Error
@@ -330,9 +537,15 @@ function CreateOrderModal({
           type="submit"
           variant="primary"
           className="col-span-2"
-          disabled={createOrder.isPending}
+          disabled={
+            createOrder.isPending || lines.length === 0 || shipping === ""
+          }
         >
-          {createOrder.isPending ? "Creating…" : "Create order"}
+          {createOrder.isPending
+            ? "Creating…"
+            : shipping === ""
+              ? "Add the delivery charge to confirm"
+              : `Confirm order · ${taka(total)}`}
         </Button>
       </form>
     </Modal>
